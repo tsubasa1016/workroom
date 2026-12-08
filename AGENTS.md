@@ -76,3 +76,21 @@ Each completed task must include:
 - Review findings
 - Remaining risks
 - Approval status
+
+## AI Resource Allocation and Cost Control
+
+All agents must follow docs/governance/AI_USAGE_POLICY.md.
+
+Codex is the primary software engineering agent.
+
+Claude Code is reserved for independent architecture, security and high-value technical reviews.
+
+Hermes must classify tasks by risk and apply the appropriate review process.
+
+Claude must not be used for routine development or implementation unless explicitly authorised by the Product Owner.
+
+Codex is responsible for implementing corrections identified through Claude reviews.
+
+Do not automatically switch to metered providers when Codex subscription limits are reached.
+
+All existing security controls, quality gates and approval requirements remain mandatory.
