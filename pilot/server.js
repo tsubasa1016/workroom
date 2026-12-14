@@ -1,0 +1,177 @@
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import {
+  appOrigin, issuer, beginLogin, browserCookie, cookieToken, csrfToken, digest, finishLogin,
+  randomToken, validCsrf, validOrigin,
+} from './auth.js';
+import {
+  assignedWork, consumeAttempt, createProject, currentSession, home, HttpError,
+  saveAttempt, searchIssues, signIn, signOut, userDisplay,
+} from './store.js';
+import { form, homePage, page, profilePage, searchPage } from './ui.js';
+import { readProject, required, uuid, writeProject } from './workroom.js';
+
+const stylesheet = await readFile(new URL('./workroom.css', import.meta.url));
+const adminConsole = new URL('/admin/master/console/', issuer).href;
+const sessionCookie = 'pilot_session';
+const attemptCookie = 'pilot_login';
+const host = new URL(appOrigin).host;
+const projectRoute = /^\/projects\/([a-f0-9-]+)(?:\/([a-z]+)(?:\/([a-f0-9-]+)(?:\/([a-z]+))?)?)?$/;
+const maxBody = 32 * 1024;
+
+function html(res, content, status = 200) {
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(content);
+}
+
+function redirect(res, location) {
+  res.writeHead(303, { Location: location });
+  res.end();
+}
+
+async function readForm(req) {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/x-www-form-urlencoded') {
+    throw new HttpError(415);
+  }
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > maxBody) throw new HttpError(413);
+    chunks.push(chunk);
+  }
+  return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+}
+
+async function handle(req, res) {
+  if (req.headers.host !== host || !req.url.startsWith('/') || req.url.startsWith('//')) throw new HttpError(400);
+  const url = new URL(req.url, appOrigin);
+  if (url.origin !== appOrigin) throw new HttpError(400);
+  const { pathname } = url;
+  if (pathname !== '/callback') res.setHeader('Referrer-Policy', 'same-origin');
+  const post = req.method === 'POST';
+  if (req.method !== 'GET' && !post) throw new HttpError(405);
+  if (!post && pathname === '/workroom.css') {
+    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
+    return res.end(stylesheet);
+  }
+  if (!post && pathname === '/account-admin') {
+    return html(res, page('Account administration', `<section class="panel">
+<p>Open the <a href="${adminConsole}" rel="noreferrer">Keycloak Admin Console</a> and sign in with an operator account.</p>
+<p>Switch to the pilot realm. Under Users, create or manage pilot accounts and set credentials. Users sign in to Workroom with their pilot account. Project owners manage project access inside Workroom.</p>
+</section>`));
+  }
+  if (post && !validOrigin(req.headers.origin)) throw new HttpError(403);
+  const cookie = cookieToken(req.headers.cookie, sessionCookie);
+  const sessionDigest = cookie && digest(cookie);
+
+  if (post && pathname === '/login') {
+    await readForm(req);
+    const attempt = await beginLogin();
+    const browser = randomToken();
+    await saveAttempt(digest(browser), attempt);
+    res.setHeader('Set-Cookie', browserCookie(attemptCookie, browser, 300));
+    return redirect(res, attempt.url.href);
+  }
+  if (!post && pathname === '/callback') {
+    res.setHeader('Set-Cookie', browserCookie(attemptCookie, '', 0));
+    const browser = cookieToken(req.headers.cookie, attemptCookie);
+    const attempt = browser && await consumeAttempt(digest(browser));
+    if (!attempt) throw new HttpError(400);
+    let login;
+    try {
+      login = await finishLogin(url, attempt);
+    } catch {
+      throw new HttpError(400);
+    }
+    const nextSession = randomToken();
+    await signIn(login, digest(nextSession), sessionDigest);
+    res.setHeader('Set-Cookie', [
+      browserCookie(attemptCookie, '', 0), browserCookie(sessionCookie, nextSession, 28800),
+    ]);
+    return redirect(res, '/');
+  }
+
+  const actor = await currentSession(sessionDigest);
+  if (!actor) {
+    if (!post && pathname === '/') return html(res, page('Workroom',
+      `<section class="panel welcome"><p>Plan and track projects in one shared workspace.</p>
+${form('/login', null, '', 'Sign in with Keycloak')}</section>`));
+    throw new HttpError(401);
+  }
+
+  const fields = post ? await readForm(req) : null;
+  if (post && (fields.getAll('csrf').length !== 1 || !validCsrf(cookie, fields.get('csrf')))) {
+    throw new HttpError(403);
+  }
+  const csrf = csrfToken(cookie);
+  if (!post && pathname === '/profile') {
+    const [display, projects, issues] = await Promise.all([userDisplay(actor), home(actor), assignedWork(actor)]);
+    return html(res, profilePage(actor, csrf, display, projects, issues));
+  }
+  if (!post && (pathname === '/' || pathname === '/search')) {
+    const queries = url.searchParams.getAll('q');
+    const search = (queries[0] ?? '').trim();
+    if (queries.length > 1 || search.length > 120 || search.includes('\0')) throw new HttpError(400);
+    if (pathname === '/search') {
+      const [display, issues] = await Promise.all([userDisplay(actor), searchIssues(actor, search)]);
+      return html(res, searchPage(search, issues, display));
+    }
+    if (queries.length) return redirect(res, '/search?' + new URLSearchParams({ q: search }));
+    const [display, projects] = await Promise.all([userDisplay(actor), home(actor)]);
+    return html(res, homePage(actor, csrf, projects, display));
+  }
+  if (post && pathname === '/logout') {
+    const pending = cookieToken(req.headers.cookie, attemptCookie);
+    await signOut(sessionDigest, pending && digest(pending));
+    res.setHeader('Set-Cookie', [browserCookie(sessionCookie, '', 0), browserCookie(attemptCookie, '', 0)]);
+    return redirect(res, '/');
+  }
+  if (post && pathname === '/projects') {
+    const project = await createProject(actor, required(fields, 'name'));
+    return redirect(res, '/projects/' + project + '/overview');
+  }
+
+  const route = projectRoute.exec(pathname);
+  if (!route) throw new HttpError(404);
+  const [, id, resource, item, action] = route;
+  if (!uuid.test(id) || (item && !uuid.test(item)) || (action && !post)) {
+    throw new HttpError(404);
+  }
+  return post
+    ? redirect(res, await writeProject(actor, id, resource, item, action, fields))
+    : html(res, await readProject(actor, id, resource, item, action, csrf, url.searchParams));
+}
+
+const errorMessages = {
+  400: 'Invalid request', 401: 'Sign in required', 403: 'Request denied', 404: 'Page unavailable',
+  405: 'Method unavailable', 413: 'Request too large', 415: 'Unsupported form format', 503: 'Service unavailable',
+};
+
+const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; form-action 'self' http://127.0.0.1:8187; frame-ancestors 'none'; base-uri 'none'");
+  try {
+    await handle(req, res);
+  } catch (error) {
+    const status = error instanceof HttpError ? error.status : 503;
+    if (status === 503) console.error('Pilot request failed.');
+    if (!res.headersSent) {
+      const message = errorMessages[status];
+      html(res, page(message, '<p><a href="/">Return to Workroom</a></p>'), status);
+    } else {
+      res.end();
+    }
+  }
+});
+server.on('error', () => {
+  console.error('Pilot listener failed.');
+  process.exit(1);
+});
+if (!/^[a-f0-9]{64}$/.test(process.env.PGPASSWORD ?? '')) {
+  console.error('Pilot database credentials are missing or invalid.');
+  process.exit(1);
+}
+server.listen(4327, '0.0.0.0');
