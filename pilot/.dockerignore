@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!auth.js
+!server.js
+!store.js
+!ui.js
+!planning.js
+!workroom.js
+!workroom.css

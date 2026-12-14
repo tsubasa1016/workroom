@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import {
-  appOrigin, issuer, beginLogin, browserCookie, cookieToken, csrfToken, digest, finishLogin,
+  appOrigin, issuer, idpOrigin, realm, companyMode, beginLogin, browserCookie, cookieToken, csrfToken, digest, finishLogin,
   randomToken, validCsrf, validOrigin,
 } from './auth.js';
 import {
@@ -13,8 +13,9 @@ import { readProject, required, uuid, writeProject } from './workroom.js';
 
 const stylesheet = await readFile(new URL('./workroom.css', import.meta.url));
 const adminConsole = new URL('/admin/master/console/', issuer).href;
-const sessionCookie = 'pilot_session';
-const attemptCookie = 'pilot_login';
+const accountConsole = issuer + '/account/';
+const sessionCookie = companyMode ? '__Host-workroom_session' : 'pilot_session';
+const attemptCookie = companyMode ? '__Host-workroom_login' : 'pilot_login';
 const host = new URL(appOrigin).host;
 const projectRoute = /^\/projects\/([a-f0-9-]+)(?:\/([a-z]+)(?:\/([a-f0-9-]+)(?:\/([a-z]+))?)?)?$/;
 const maxBody = 32 * 1024;
@@ -44,7 +45,7 @@ async function readForm(req) {
 }
 
 async function handle(req, res) {
-  if (req.headers.host !== host || !req.url.startsWith('/') || req.url.startsWith('//')) throw new HttpError(400);
+  if ((companyMode && req.headersDistinct.host?.length !== 1) || req.headers.host !== host || !req.url.startsWith('/') || req.url.startsWith('//')) throw new HttpError(400);
   const url = new URL(req.url, appOrigin);
   if (url.origin !== appOrigin) throw new HttpError(400);
   const { pathname } = url;
@@ -58,10 +59,12 @@ async function handle(req, res) {
   if (!post && pathname === '/account-admin') {
     return html(res, page('Account administration', `<section class="panel">
 <p>Open the <a href="${adminConsole}" rel="noreferrer">Keycloak Admin Console</a> and sign in with an operator account.</p>
-<p>Switch to the pilot realm. Under Users, create or manage pilot accounts and set credentials. Users sign in to Workroom with their pilot account. Project owners manage project access inside Workroom.</p>
+${companyMode ? `<p>Switch to the <strong>${realm}</strong> realm. Under Users, create or manage accounts and set credentials. Project owners manage project access inside Workroom.</p>
+<p>Manage your own credentials in the <a href="${accountConsole}" rel="noreferrer">Keycloak Account Console</a>.</p>`
+    : '<p>Switch to the pilot realm. Under Users, create or manage pilot accounts and set credentials. Users sign in to Workroom with their pilot account. Project owners manage project access inside Workroom.</p>'}
 </section>`));
   }
-  if (post && !validOrigin(req.headers.origin)) throw new HttpError(403);
+  if (post && (!validOrigin(req.headers.origin) || (companyMode && req.headersDistinct.origin?.length !== 1))) throw new HttpError(403);
   const cookie = cookieToken(req.headers.cookie, sessionCookie);
   const sessionDigest = cookie && digest(cookie);
 
@@ -152,7 +155,7 @@ const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; form-action 'self' http://127.0.0.1:8187; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; form-action 'self' ${idpOrigin}; frame-ancestors 'none'; base-uri 'none'`);
   try {
     await handle(req, res);
   } catch (error) {
@@ -172,6 +175,10 @@ server.on('error', () => {
 });
 if (!/^[a-f0-9]{64}$/.test(process.env.PGPASSWORD ?? '')) {
   console.error('Pilot database credentials are missing or invalid.');
+  process.exit(1);
+}
+if (companyMode && process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+  console.error('Company OIDC requires TLS verification.');
   process.exit(1);
 }
 server.listen(4327, '0.0.0.0');

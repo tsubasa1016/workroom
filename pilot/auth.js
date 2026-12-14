@@ -1,9 +1,41 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import * as oidc from 'openid-client';
+// Keep deployment validation usable before application dependencies are installed.
+export function companySettings(origin, realmIssuer) {
+  function httpsURL(value, variable) {
+    let url;
+    try {
+      url = new URL(value);
+    } catch {
+      throw new Error(variable + ' must be a canonical HTTPS URL');
+    }
+    const dnsName = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+    if (url.protocol !== 'https:' || !dnsName.test(url.hostname) || /^\d/.test(url.hostname.split('.').at(-1)) ||
+        url.hostname.endsWith('.localhost') || url.port === '0' ||
+        url.username || url.password || url.search || url.hash) {
+      throw new Error(variable + ' must use HTTPS and a DNS hostname');
+    }
+    return url;
+  }
 
-export const appOrigin = 'http://localhost:4327';
-export const issuer = 'http://127.0.0.1:8187/realms/pilot';
+  const app = httpsURL(origin, 'COMPANY_APP_ORIGIN');
+  const idp = httpsURL(realmIssuer, 'COMPANY_ISSUER');
+  const realm = /^\/realms\/([a-z0-9][a-z0-9-]{0,62})$/.exec(idp.pathname)?.[1];
+  if (origin !== app.origin || realmIssuer !== idp.origin + idp.pathname || !realm || realm === 'master' ||
+      app.hostname === idp.hostname) {
+    throw new Error('Company URLs require distinct hostnames, an exact app origin and a non-master realm issuer');
+  }
+  return { appOrigin: app.origin, issuer: realmIssuer, idpOrigin: idp.origin, realm };
+}
+
+const mode = process.env.WORKROOM_MODE ?? 'pilot';
+if (mode !== 'pilot' && mode !== 'company') throw new Error('Invalid WORKROOM_MODE');
+export const companyMode = mode === 'company';
+const settings = companyMode
+  ? companySettings(process.env.COMPANY_APP_ORIGIN, process.env.COMPANY_ISSUER)
+  : { appOrigin: 'http://localhost:4327', issuer: 'http://127.0.0.1:8187/realms/pilot',
+      idpOrigin: 'http://127.0.0.1:8187', realm: 'pilot' };
+export const { appOrigin, issuer, idpOrigin, realm } = settings;
 export const callback = appOrigin + '/callback';
 const clientId = 'pilot-app';
 const protocol = issuer + '/protocol/openid-connect';
@@ -28,7 +60,7 @@ export function cookieToken(header, name) {
 }
 
 export function browserCookie(name, value, maxAge) {
-  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
+  return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${companyMode ? '; Secure' : ''}`;
 }
 
 export function validOrigin(origin) {
@@ -74,15 +106,19 @@ export async function validateRealm() {
 }
 
 export async function restrictedFetch(url, options, transport = fetch) {
+  if (companyMode && process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+    throw new Error('Company OIDC requires TLS verification');
+  }
   if (!networkURLs.has(String(url))) throw new Error('Unexpected OIDC endpoint');
   return transport(url, { ...options, redirect: 'error' });
 }
 
 let configuration;
-function config() {
+function config(oidc) {
   configuration ??= oidc.discovery(new URL(issuer), clientId,
     { id_token_signed_response_alg: 'RS256' }, oidc.None(), {
-      execute: [oidc.allowInsecureRequests, oidc.enableNonRepudiationChecks],
+      execute: companyMode ? [oidc.enableNonRepudiationChecks]
+        : [oidc.allowInsecureRequests, oidc.enableNonRepudiationChecks],
       [oidc.customFetch]: restrictedFetch,
       timeout: 8,
     }).then(value => {
@@ -99,10 +135,11 @@ function config() {
 }
 
 export async function beginLogin() {
+  const oidc = await import('openid-client');
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
-  const url = oidc.buildAuthorizationUrl(await config(), {
+  const url = oidc.buildAuthorizationUrl(await config(oidc), {
     redirect_uri: callback,
     scope: 'openid profile',
     prompt: 'login',
@@ -116,7 +153,8 @@ export async function beginLogin() {
 }
 
 export async function finishLogin(url, attempt) {
-  const tokens = await oidc.authorizationCodeGrant(await config(), url, {
+  const oidc = await import('openid-client');
+  const tokens = await oidc.authorizationCodeGrant(await config(oidc), url, {
     expectedState: attempt.state,
     expectedNonce: attempt.nonce,
     pkceCodeVerifier: attempt.verifier,
