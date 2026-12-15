@@ -45,6 +45,8 @@ test('company uses secure cookies and an exact redirect-free HTTPS fetch allowli
   const result = node(['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     import { appOrigin, issuer, callback, browserCookie, identityClaims, restrictedFetch, validOrigin } from './pilot/auth.js';
+    import { languageCookie } from "./pilot/i18n.js";
+    assert.equal(languageCookie("zh-CN"), "__Host-workroom_language=zh-CN; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000; Secure");
     assert.equal(callback, appOrigin + '/callback');
     assert.equal(validOrigin(appOrigin), true);
     assert.equal(validOrigin(appOrigin + '/'), false);

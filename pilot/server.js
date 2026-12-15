@@ -1,3 +1,4 @@
+import { destination, language, languageCookie, localized, t } from './i18n.js';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import {
@@ -8,7 +9,7 @@ import {
   assignedWork, consumeAttempt, createProject, currentSession, home, HttpError,
   saveAttempt, searchIssues, signIn, signOut, userDisplay,
 } from './store.js';
-import { form, homePage, page, profilePage, searchPage } from './ui.js';
+import { accountAdminPage, form, homePage, page, profilePage, searchPage } from './ui.js';
 import { readProject, required, uuid, writeProject } from './workroom.js';
 
 const stylesheet = await readFile(new URL('./workroom.css', import.meta.url));
@@ -57,20 +58,25 @@ async function handle(req, res) {
     return res.end(stylesheet);
   }
   if (!post && pathname === '/account-admin') {
-    return html(res, page('Account administration', `<section class="panel">
-<p>Open the <a href="${adminConsole}" rel="noreferrer">Keycloak Admin Console</a> and sign in with an operator account.</p>
-${companyMode ? `<p>Switch to the <strong>${realm}</strong> realm. Under Users, create or manage accounts and set credentials. Project owners manage project access inside Workroom.</p>
-<p>Manage your own credentials in the <a href="${accountConsole}" rel="noreferrer">Keycloak Account Console</a>.</p>`
-    : '<p>Switch to the pilot realm. Under Users, create or manage pilot accounts and set credentials. Users sign in to Workroom with their pilot account. Project owners manage project access inside Workroom.</p>'}
-</section>`));
+    return html(res, accountAdminPage(adminConsole, accountConsole, realm, companyMode));
   }
   if (post && (!validOrigin(req.headers.origin) || (companyMode && req.headersDistinct.origin?.length !== 1))) throw new HttpError(403);
+  // Like login, this preference is available before a session exists.
+  if (post && pathname === '/language') {
+    const fields = await readForm(req);
+    const preference = languageCookie(fields.get('language'));
+    const target = destination(fields.get('returnTo'));
+    if (req.url !== '/language' || fields.size !== 2 || !preference || !target) throw new HttpError(400);
+    res.setHeader('Set-Cookie', preference);
+    return redirect(res, target);
+  }
   const cookie = cookieToken(req.headers.cookie, sessionCookie);
   const sessionDigest = cookie && digest(cookie);
 
   if (post && pathname === '/login') {
     await readForm(req);
     const attempt = await beginLogin();
+    attempt.url.searchParams.set('ui_locales', language());
     const browser = randomToken();
     await saveAttempt(digest(browser), attempt);
     res.setHeader('Set-Cookie', browserCookie(attemptCookie, browser, 300));
@@ -98,8 +104,8 @@ ${companyMode ? `<p>Switch to the <strong>${realm}</strong> realm. Under Users, 
   const actor = await currentSession(sessionDigest);
   if (!actor) {
     if (!post && pathname === '/') return html(res, page('Workroom',
-      `<section class="panel welcome"><p>Plan and track projects in one shared workspace.</p>
-${form('/login', null, '', 'Sign in with Keycloak')}</section>`));
+      `<section class="panel welcome"><p>${t('Plan and track projects in one shared workspace.')}</p>
+${form('/login', null, '', t('Sign in with Keycloak'))}</section>`));
     throw new HttpError(401);
   }
 
@@ -151,7 +157,10 @@ const errorMessages = {
   405: 'Method unavailable', 413: 'Request too large', 415: 'Unsupported form format', 503: 'Service unavailable',
 };
 
-const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
+const server = createServer({ requestTimeout: 15000 }, (req, res) =>
+  localized(req.headers.cookie, req.method === 'GET' ? req.url : '/', () => respond(req, res)));
+
+async function respond(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -162,13 +171,13 @@ const server = createServer({ requestTimeout: 15000 }, async (req, res) => {
     const status = error instanceof HttpError ? error.status : 503;
     if (status === 503) console.error('Pilot request failed.');
     if (!res.headersSent) {
-      const message = errorMessages[status];
-      html(res, page(message, '<p><a href="/">Return to Workroom</a></p>'), status);
+      const message = t(errorMessages[status]);
+      html(res, page(message, `<p><a href="/">${t('Return to Workroom')}</a></p>`), status);
     } else {
       res.end();
     }
   }
-});
+}
 server.on('error', () => {
   console.error('Pilot listener failed.');
   process.exit(1);

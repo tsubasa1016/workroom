@@ -59,6 +59,8 @@ function field(body, pattern) {
   return value;
 }
 
+const hasWorkForm = body => /method="post"(?! action="\/language")/.test(body);
+
 function csrf(body) {
   return field(body, /name="csrf" value="([a-f0-9]{64})"/);
 }
@@ -75,12 +77,26 @@ function editableInput(form, name, type) {
     !/\s(?:readonly|disabled|hidden)(?=\s|=|\/?>)/i.test(input));
 }
 
-async function login(jar, user, { switchAccount = false } = {}) {
+async function switchLanguage(jar, path, language) {
+  const page = (await jar(path)).body;
+  check(page.includes('action="/language"') && page.includes('value="en" lang="en"') &&
+    page.includes('value="zh-CN" lang="zh-CN"'));
+  const returnTo = field(page, /name="returnTo" value="([^"]+)"/);
+  check(returnTo === path);
+  const result = await jar('/language', { fields: { language, returnTo }, origin: appOrigin, expected: 303 });
+  check(result.location === path);
+  const { body } = await jar(result.location);
+  check(body.includes('<html lang="' + language + '">'));
+  return body;
+}
+
+async function login(jar, user, { switchAccount = false, language = 'en' } = {}) {
   const { location } = await jar('/login', { fields: {}, origin: appOrigin, expected: 303 });
   const authUrl = target(location, appOrigin);
   check(authUrl.origin === idp && authUrl.searchParams.get('response_type') === 'code' &&
     authUrl.searchParams.get('code_challenge_method') === 'S256' &&
     authUrl.searchParams.get('scope') === 'openid profile' && authUrl.searchParams.has('state') && authUrl.searchParams.has('nonce'));
+  check(authUrl.searchParams.get('ui_locales') === language);
   if (switchAccount) check(authUrl.searchParams.get('prompt') === 'login');
   let pageUrl = authUrl;
   const { body: loginPage } = await jar(pageUrl);
@@ -118,9 +134,14 @@ async function login(jar, user, { switchAccount = false } = {}) {
   check(completed.location === '/');
   await jar(redirect, { expected: 400, referrerPolicy: 'no-referrer' }); // Single-use callback.
   const { body } = await jar('/');
-  check(body.includes('Workroom dashboard') && body.includes('Workspace user'));
+  if (language === 'zh-CN') {
+    check(body.includes('Workroom 仪表板') && body.includes('欢迎，<bdi>' + user.firstName));
+    await switchLanguage(jar, '/', 'en');
+  }
+  const english = language === 'en' ? body : (await jar('/')).body;
+  check(english.includes('Workroom dashboard') && english.includes('Workspace user'));
   const greeting = new RegExp('<a[^>]*href="/profile"[^>]*>Welcome, <bdi>' + user.firstName + '</bdi></a>');
-  check(greeting.test(body) && greeting.test((await jar('/search')).body));
+  check(greeting.test(english) && greeting.test((await jar('/search')).body));
   return { id: field(body, /id="app-id">([a-f0-9-]{36})</), csrf: csrf(body) };
 }
 
@@ -262,7 +283,24 @@ try {
 
   stage = 'unauthenticated and CSRF denial';
   const anonymous = browser();
-  await anonymous('/', { referrerPolicy: 'same-origin' });
+  const landing = await anonymous('/', { referrerPolicy: 'same-origin' });
+  check(landing.body.includes('<html lang="en">') && landing.body.includes('aria-label="Language"'));
+  check((await switchLanguage(anonymous, '/', 'zh-CN')).includes('使用 Keycloak 登录'));
+  check((await anonymous('/')).body.includes('规划和跟踪项目'));
+  check((await anonymous('/account-admin')).body.includes('账户管理'));
+  check((await anonymous('/profile', { expected: 401 })).body.includes('请先登录'));
+  for (const returnTo of ['//example.invalid', '/callback?code=x', '/logout', '/login', '/profile/../search']) {
+    const denied = await anonymous('/language', { fields: { language: 'en', returnTo }, origin: appOrigin, expected: 400 });
+    check(!denied.location);
+  }
+  for (const fields of [{ language: 'zh', returnTo: '/' }, { language: 'en' },
+    [['language', 'en'], ['language', 'en'], ['returnTo', '/']]]) {
+    await anonymous('/language', { fields, origin: appOrigin, expected: 400 });
+  }
+  for (const origin of [undefined, idp]) {
+    await anonymous('/language', { fields: { language: 'en', returnTo: '/' }, origin, expected: 403 });
+  }
+  check((await anonymous('/')).body.includes('<html lang="zh-CN">'));
   await anonymous('/profile', { expected: 401, noStore: true });
   await anonymous('/search', { expected: 401 });
   await anonymous('/projects', { fields: { name: title }, origin: appOrigin, expected: 401 });
@@ -302,6 +340,18 @@ try {
   const siblingFilter = entityPath(siblingPage, sibling + '/filters');
   const shared = { project, issue, filter };
   const unshared = { project: sibling, issue: siblingIssue, filter: siblingFilter };
+  stage = 'localized search and independent browsers';
+  const translated = await switchLanguage(owner, search, 'zh-CN');
+  check(translated.includes('搜索工作项') && translated.includes('>' + title + '</a>'));
+  const chineseProfile = (await owner('/profile')).body;
+  check(chineseProfile.includes('个人资料') && chineseProfile.includes('我的未完成工作项'));
+  check((await owner('/search')).body.includes('输入工作项标题进行搜索。'));
+  check((await member('/profile')).body.includes('Your profile'));
+  await post(owner, issue + '/comments', a, { comment: 'Comments' });
+  const localizedIssue = (await owner(issue)).body;
+  check(localizedIssue.includes('工作项详情') && localizedIssue.includes('<h2>评论</h2>') &&
+    localizedIssue.includes('<p class="plain-text">Comments</p>'));
+  await switchLanguage(owner, search, 'en');
   const ownerSearch = (await owner(search)).body;
   check(hasLink(ownerSearch, issue) && hasLink(ownerSearch, siblingIssue));
   await owner(search + '&q=', { expected: 400 });
@@ -336,7 +386,7 @@ try {
   const grantedProject = (await member(project)).body;
   const grantedFilter = (await member(filter)).body;
   await member(issue);
-  check(grantedProject.includes('<strong>Editor</strong>') && grantedProject.includes('method="post"'));
+  check(grantedProject.includes('<strong>Editor</strong>') && hasWorkForm(grantedProject));
   check(hasLink(grantedProject, issue) && hasLink(grantedProject, filter));
   check(hasLink((await member(search)).body, issue));
   check(hasLink(grantedFilter, issue) && !hasLink(grantedFilter, siblingIssue));
@@ -371,7 +421,7 @@ try {
   const editorOverview = (await member(overview)).body;
   check(editorOverview.includes(escapedBrief) && editorOverview.split(escapedLabel).length === 3 &&
     editorOverview.split('App ID <code>' + a.id).length === 2 && editorOverview.includes(b.id) &&
-    editorOverview.includes(' · You') && !editorOverview.includes('method="post"'));
+    editorOverview.includes(' · You') && !hasWorkForm(editorOverview));
   for (const isolated of [(await member(other + '/overview')).body, (await owner(sibling + '/overview')).body]) {
     check(!isolated.includes(escapedBrief) && !isolated.includes(escapedLabel));
   }
@@ -427,6 +477,10 @@ try {
   await post(owner, issue, a, { status: 'in-progress' });
   await post(member, secondIssue + '/move', b, { status: 'done', sprint }, 404);
   await post(member, issue.replace(project, other) + '/details', b, details, 404);
+  const scoped = project + '/board?sprint=' + sprint;
+  const chineseBoard = await switchLanguage(owner, scoped, 'zh-CN');
+  check(chineseBoard.includes('迭代范围') && hasLink(chineseBoard, issue) && !hasLink(chineseBoard, secondIssue));
+  await switchLanguage(owner, scoped, 'en');
   const sprintBoard = (await owner(project + '/board?sprint=' + sprint)).body;
   check(hasLink(sprintBoard, issue) && !hasLink(sprintBoard, secondIssue));
   await owner(project + '/board?sprint=' + sprint + '&sprint=' + sprint, { expected: 400 });
@@ -489,7 +543,7 @@ try {
   for (const view of [project, issue, filter, project + '/board', project + '/gantt',
     project + '/epics', project + '/sprints', project + '/members', overview]) {
     const viewer = (await member(view)).body;
-    check(viewer.includes('<strong>Viewer</strong>') && !viewer.includes('method="post"'));
+    check(viewer.includes('<strong>Viewer</strong>') && !hasWorkForm(viewer));
   }
   const viewerOverview = (await member(overview)).body;
   check(viewerOverview.includes(escapedBrief) && viewerOverview.includes(escapedLabel) &&
@@ -562,12 +616,14 @@ try {
   }
 
   stage = 'local sign-out';
+  await switchLanguage(member, '/profile', 'zh-CN');
   await post(member, '/logout', { csrf: csrf((await member('/profile')).body) });
   await member('/profile', { expected: 401, noStore: true });
   await member(other, { expected: 401 });
 
   stage = 'account switch in the signed-out member browser';
-  const switchedOwner = await login(member, ownerUser, { switchAccount: true });
+  check((await member('/')).body.includes('使用 Keycloak 登录'));
+  const switchedOwner = await login(member, ownerUser, { switchAccount: true, language: 'zh-CN' });
   check(switchedOwner.id === a.id && switchedOwner.id !== b.id);
   const switchedProfile = (await member('/profile')).body;
   check(switchedProfile.includes(a.id) && switchedProfile.includes(ownerUser.username) &&

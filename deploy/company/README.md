@@ -280,3 +280,24 @@ If preflight fails, leave writers running and correct the inputs or mount. Keep 
 3. Attach the recovered cluster to the recovery project's `db-data` volume while offline. Validate health, start the matching stack without bootstrap, repeat section 7 and verify known records and memberships before any approved cutover.
 4. Before upgrades rehearse migrations and rollback in isolation. Take a coordinated backup, retain the old tree and use the new verified tree with the existing runtime and CA choice. Follow release-specific migration instructions. DB init runs only on empty storage and realm import skips existing realms.
 5. If checks fail, close ingress and stop writers. Restore the matched pre-upgrade databases, roles, runtime and previous build in isolation before switching back. Reconcile later writes explicitly. Regenerating files cannot rotate live passwords or migrate an issuer.
+
+## WR-I18N-001 language rollout
+
+Workroom defaults to English. The header stores English or Simplified Chinese
+in a browser-local, host-only `__Host-workroom_language` cookie for one year
+(Secure, HttpOnly, SameSite=Lax, Path=/). It survives logout and user changes.
+Exclude Cookie and Set-Cookie from logs. No database upgrade is needed.
+
+For an approved upgrade, follow the backup and change controls above. Use the
+verified new source tree and existing runtime, project and CA configuration.
+With the documented Bash stack array in `deploy/company`, run
+`"${stack[@]}" build app`, then `"${stack[@]}" up -d --no-deps --force-recreate idp app`.
+Keep the existing realm and database. Run the documented smoke checks after
+readiness and verify the header, search, board scope and sign-out in both languages.
+
+Fresh realm imports enable English and Simplified Chinese. For an existing
+Workroom realm, open its **Realm settings → Localization**, enable
+internationalization, add `en` and `zh-CN`, set English as default and save.
+Confirm **Themes → Login theme** is `workroom`. Explicit login sends
+`ui_locales` as a hint. Verify the login page separately. Keycloak determines
+its locale and the master admin console is independently configured.

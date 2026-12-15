@@ -115,3 +115,56 @@ After verification, discard the throwaway volume with `PILOT_RUNTIME_DIR=.runtim
 ## Review status
 
 Docker acceptance, independent Tier 3 review, and Product Owner approval are pending. Metered review has no approval yet.
+
+## WR-I18N-001 · English and Simplified Chinese
+
+The header language buttons submit an Origin-checked, URL-encoded POST to
+`/language` with exactly one `language` (`en` or `zh-CN`) and one `returnTo`.
+A 303 returns to an allowlisted Workroom read page. Search accepts one `q`
+and board accepts one `sprint`. Authentication and write URLs are excluded.
+Invalid fields return 400 and missing or foreign Origin returns 403. Switching
+reloads the page, so save pending form edits first.
+
+The browser preference lasts one year across sign-in and sign-out, including
+account changes on a shared browser. Clear `pilot_language` or select English
+to reset it. Missing, duplicate or unsupported preferences default to English.
+The host-only cookie uses Path=/, HttpOnly and SameSite=Lax. Company mode uses
+`__Host-workroom_language` with Secure. Keep Cookie and Set-Cookie out of logs.
+The preference conveys no identity or rights. The request context in `i18n.js`
+translates static UI messages during rendering. Keep user data escaped separately
+and leave form values, identifiers and URLs unchanged.
+
+Explicit login sends the chosen `ui_locales` hint to Keycloak. Fresh imports
+enable English (default) and Simplified Chinese. For an existing pilot realm,
+select **pilot → Realm settings → Localization**, enable internationalization,
+add `en` and `zh-CN`, set English as default and save. Under **Themes** select
+the `workroom` login theme. Existing realms are skipped by startup import.
+Keycloak resolves its own locale and the separate admin console has its own settings.
+
+For an approved local rollout from `pilot/`, preserve the existing runtime and
+database. Recreate both services together for the new source mount, shared network
+namespace and theme cache. Run
+`docker compose -p p2-auth-local up -d --pull never --no-build --force-recreate idp app`.
+Check both languages on the welcome screen, after login and after logout.
+Use the Hermes acceptance commands above on the separate throwaway stack.
+
+### WR-ZH-002 · Simplified Chinese editorial guide
+
+| English | Mainland Chinese | Usage |
+| --- | --- | --- |
+| Issue | 工作项 | Use 工作项标题 for search and creation, 前置工作项 and 后续工作项 for dependencies. |
+| Backlog / Board | 待办列表 / 看板 | Give each rank button a complete accessible name such as 将“标题”上移. |
+| Epic / Sprint | 史诗（Epic） / 迭代 | Keep Epic in parentheses for clarity. |
+| Name | 姓名 / 项目名称 / 筛选器名称 / 里程碑名称 | Identify the person or object in the field label. 成员显示名称 belongs to a member within one project. |
+| Assignee / Unassigned | 负责人 / 未分配 | The profile lists up to ten unfinished work items assigned to the signed-in user. |
+| Schedule / Milestone | 排期 / 里程碑 | Past dates alone say nothing about completion. 已完成 50% counts completed work items. |
+| Realm | 域 | Preserve identifiers such as `pilot` literally. |
+
+Keep static copy in `i18n.js`. Use the second argument of `t` to retain an existing
+English label when Chinese needs a more specific context. Write whole messages
+with matching named placeholders in both languages. In `ui.js`, pass raw plain
+text to `message`, which escapes the result once. Use `inline` for a single
+UI-built element with escaped content and attributes. Never put HTML in the
+catalog or look up stored text as a translation key. Test both locales with
+catalog-like names, Chinese text, quotes and markup characters. Check accessible
+names, submitted values and links as well as visible text.

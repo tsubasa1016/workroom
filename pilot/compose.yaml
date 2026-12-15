@@ -45,6 +45,7 @@ services:
       - ./node_modules:/pilot/node_modules:ro
       - ./package.json:/pilot/package.json:ro
       - ./server.js:/pilot/server.js:ro
+      - ./i18n.js:/pilot/i18n.js:ro
       - ./auth.js:/pilot/auth.js:ro
       - ./store.js:/pilot/store.js:ro
       - ./ui.js:/pilot/ui.js:ro

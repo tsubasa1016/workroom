@@ -50,6 +50,8 @@ test('allowlists isolate demo assets and omit local build and runtime material',
   assert.ok(cleanPaths.every(path => !path.startsWith('deploy/demo/')));
   assert.ok(demoPaths.every(path => !path.startsWith('deploy/company/')));
   for (const paths of [cleanPaths, demoPaths]) {
+    assert.ok(paths.includes('pilot/i18n.js'));
+    assert.ok(paths.includes('pilot/themes/workroom/login/messages/messages_zh_CN.properties'));
     assert.equal(paths.length, new Set(paths).size);
     assert.ok(paths.every(path => !/(?:^|\/)(?:test|node_modules|\.runtime|backup)(?:s)?(?:\/|$)|\.(?:env|sqlitedb|sqlite3?|db|pem|key|bak)$/i.test(path)));
   }

@@ -95,8 +95,8 @@ test('authenticated Workroom surfaces role and hides viewer write controls', () 
     assert.match(viewer, /<strong>Viewer<\/strong>/);
     assert.match(editor, /<strong>Editor<\/strong>/);
     assert.match(viewer, /&lt;Issue&gt;/);
-    assert.doesNotMatch(viewer, /method="post"/);
-    assert.match(editor, /method="post"/);
+    assert.doesNotMatch(viewer, /method="post"(?! action="\/language")/);
+    assert.match(editor, /method="post"(?! action="\/language")/);
   }
 });
 
@@ -125,7 +125,7 @@ test('Overview renders fixed-date milestones, progress, attention and a read-onl
   assert.match(viewer, /&lt;Issue&gt;.*Overdue.*Unassigned/s);
   assert.match(viewer, /Upcoming milestones.*Today milestone.*Later.*Past milestones.*Oldest.*Earlier/s);
   assert.match(viewer, /&lt;Same&gt;.*owner-id.*&lt;Same&gt;.*You.*reader-id/s);
-  assert.doesNotMatch(viewer, /method="post"/);
+  assert.doesNotMatch(viewer, /method="post"(?! action="\/language")/);
   const owner = renderProject({ ...data, role: 'owner' }, 'token');
   assert.match(owner, /name="csrf" value="token"/);
   assert.match(owner, /name="brief"/);

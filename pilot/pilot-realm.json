@@ -1,6 +1,9 @@
 {
   "realm": "pilot",
   "loginTheme": "workroom",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["en", "zh-CN"],
+  "defaultLocale": "en",
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": false,

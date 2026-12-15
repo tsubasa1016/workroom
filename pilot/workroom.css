@@ -100,3 +100,8 @@ button:hover { background: #0b5047; }
 .overview-grid .records + h3, .overview-grid .muted + h3 { margin-top: 1rem; }
 .overview-counts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .overview-counts dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+
+header .language { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.language button { padding: .35rem .6rem; border-color: currentColor; }
+.language [aria-pressed="true"] { background: white; color: #142e30; }
+.language button:focus-visible { outline: 3px solid white; outline-offset: 2px; }

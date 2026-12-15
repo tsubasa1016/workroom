@@ -6,11 +6,12 @@ import { pathToFileURL } from 'node:url';
 
 const application = [
   'pilot/.dockerignore', 'pilot/Dockerfile', 'pilot/package.json', 'pilot/package-lock.json',
-  'pilot/server.js', 'pilot/auth.js', 'pilot/store.js', 'pilot/ui.js', 'pilot/planning.js',
+  'pilot/i18n.js', 'pilot/server.js', 'pilot/auth.js', 'pilot/store.js', 'pilot/ui.js', 'pilot/planning.js',
   'pilot/workroom.js', 'pilot/workroom.css', 'pilot/init-db.sh', 'pilot/schema.sql',
   'pilot/ops/init-workroom.sh', 'pilot/workroom-upgrade.sql', 'pilot/pilot-realm.json',
   'pilot/themes/workroom/login/theme.properties',
   'pilot/themes/workroom/login/messages/messages_en.properties',
+  'pilot/themes/workroom/login/messages/messages_zh_CN.properties',
   'pilot/themes/workroom/login/resources/css/workroom.css',
 ];
 
