@@ -385,7 +385,17 @@ try {
   check((await member('/')).body.includes('<strong>Editor</strong>'));
   const grantedProject = (await member(project)).body;
   const grantedFilter = (await member(filter)).body;
-  await member(issue);
+  function checkGreeting(html, user, prefix = 'Welcome, ') {
+    const links = html.match(/<a[^>]*href="\/profile"[^>]*>.*?<\/a>/g);
+    check(links?.length === 1 && links[0].endsWith('>' + prefix + '<bdi>' + user.firstName + '</bdi></a>'));
+  }
+  checkGreeting((await owner(project)).body, ownerUser);
+  for (const html of [grantedProject, grantedFilter, (await member(issue)).body,
+    (await member('/account-admin')).body, (await member(sibling, { expected: 404 })).body]) {
+    checkGreeting(html, memberUser);
+  }
+  checkGreeting(await switchLanguage(member, project, 'zh-CN'), memberUser, '欢迎，');
+  checkGreeting(await switchLanguage(member, project, 'en'), memberUser);
   check(grantedProject.includes('<strong>Editor</strong>') && hasWorkForm(grantedProject));
   check(hasLink(grantedProject, issue) && hasLink(grantedProject, filter));
   check(hasLink((await member(search)).body, issue));
@@ -479,6 +489,7 @@ try {
   await post(member, issue.replace(project, other) + '/details', b, details, 404);
   const scoped = project + '/board?sprint=' + sprint;
   const chineseBoard = await switchLanguage(owner, scoped, 'zh-CN');
+  checkGreeting(chineseBoard, ownerUser, '欢迎，');
   check(chineseBoard.includes('迭代范围') && hasLink(chineseBoard, issue) && !hasLink(chineseBoard, secondIssue));
   await switchLanguage(owner, scoped, 'en');
   const sprintBoard = (await owner(project + '/board?sprint=' + sprint)).body;
@@ -619,7 +630,10 @@ try {
   await switchLanguage(member, '/profile', 'zh-CN');
   await post(member, '/logout', { csrf: csrf((await member('/profile')).body) });
   await member('/profile', { expected: 401, noStore: true });
-  await member(other, { expected: 401 });
+  for (const html of [(await member(other, { expected: 401 })).body, (await member('/')).body,
+    (await member('/account-admin')).body]) {
+    check(!/href="\/profile"|Welcome,|欢迎，/.test(html));
+  }
 
   stage = 'account switch in the signed-out member browser';
   check((await member('/')).body.includes('使用 Keycloak 登录'));

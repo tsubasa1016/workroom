@@ -69,7 +69,7 @@ async function readOverview(db, project, actor) {
   return { project: { ...project, brief: details.brief }, actor, today, counts, attention, milestones, members };
 }
 
-export function readProject(actor, id, resource, item, action, csrf, searchParams) {
+export function readProject(actor, id, resource, item, action, csrf, searchParams, display) {
   return inProject(actor, id, readers, async (db, project, role) => {
     const data = { project, role, view: resource ?? 'backlog' };
     if (action) throw new HttpError(404);
@@ -118,7 +118,7 @@ export function readProject(actor, id, resource, item, action, csrf, searchParam
           WHERE project_id = $1 ORDER BY predecessor_id, successor_id`, [id]);
       }
     }
-    return renderProject(data, csrf);
+    return renderProject(data, csrf, display);
   });
 }
 

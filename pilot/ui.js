@@ -19,7 +19,7 @@ function inline(key, slot, element) {
 
 const range = (start, finish) => message('{start} to {finish}', { start, finish });
 
-export function accountAdminPage(adminConsole, accountConsole, realm, companyMode) {
+export function accountAdminPage(adminConsole, accountConsole, realm, companyMode, display) {
   const link = (url, key) => `<a href="${escape(url)}" rel="noreferrer">${escape(t(key))}</a>`;
   const login = inline('Open the {console} and sign in with an operator account.', '{console}',
     link(adminConsole, 'Keycloak Admin Console'));
@@ -30,27 +30,30 @@ export function accountAdminPage(adminConsole, accountConsole, realm, companyMod
   const credentials = companyMode ? inline('Manage your own credentials in the {console}.', '{console}',
     link(accountConsole, 'Keycloak Account Console')) : '';
   return page(t('Account administration'), `<section class="panel">
-<p>${login}</p><p>${instructions}</p>${credentials ? `<p>${credentials}</p>` : ''}</section>`);
+<p>${login}</p><p>${instructions}</p>${credentials ? `<p>${credentials}</p>` : ''}</section>`, false, { display });
 }
 
 const shortName = display => display.given_name || display.name || display.preferred_username;
 
 export function page(title, body, workspace = false, { display, accountAdmin = true } = {}) {
+  const greetingName = display && escape(shortName(display) || t('Workspace user'));
   return `<!doctype html><html lang="${language()}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)} | Workroom</title>
 <link rel="stylesheet" href="/workroom.css"></head><body>
 <a class="skip" href="#main">${t('Skip to content')}</a>
-<header><nav class="shell" aria-label="${t('Workspace')}">
+<header><div class="shell">
 <a class="brand" href="/"><span aria-hidden="true" class="mark">W</span> Workroom</a>
+${display ? `<a class="profile-link" title="${greetingName}" href="/profile">${inline('Welcome, {name}', '{name}', `<bdi>${greetingName}</bdi>`)}</a>` : ''}
+</div></header>
+<div class="navigation"><nav class="shell" aria-label="${t('Workspace')}">
 <a href="/">${t('Dashboard')}</a>${workspace ? `<a href="/search">${t('Search')}</a>` : ''}
-${display ? `<a class="profile-link" href="/profile">${inline('Welcome, {name}', '{name}', `<bdi>${escape(shortName(display) || t('Workspace user'))}</bdi>`)}</a>` : ''}
 ${accountAdmin ? `<a href="/account-admin">${t('Account administration instructions')}</a>` : ''}
 <form class="language" method="post" action="/language" aria-label="${t('Language')}">
 ${hidden('returnTo', returnPage())}
 <span>${t('Language')}</span>
 <button name="language" value="en" lang="en" aria-pressed="${language() === 'en'}">English</button>
 <button name="language" value="zh-CN" lang="zh-CN" aria-pressed="${language() === 'zh-CN'}">简体中文</button>
-</form></nav></header><main class="shell" id="main" tabindex="-1"><h1>${escape(title)}</h1>${body}</main></body></html>`;
+</form></nav></div><main class="shell" id="main" tabindex="-1"><h1>${escape(title)}</h1>${body}</main></body></html>`;
 }
 
 function hidden(name, value) {
@@ -289,7 +292,7 @@ ${panel(t('Comments'), records(comments, comment => `<p class="metadata">${accou
       t('Post comment')) : ''))}</div></div>`;
 }
 
-export function renderProject(data, csrf) {
+export function renderProject(data, csrf, display) {
   const { project, role, view, issue, filter } = data;
   const path = '/projects/' + escape(project.id);
   const context = { ...data, path, edit: role === 'owner' || role === 'editor' };
@@ -302,5 +305,5 @@ export function renderProject(data, csrf) {
   const content = issue ? issueDetail(context, csrf)
     : filter ? panel(message('Shared filter · {status}', { status: t(labels[filter.status]) }), issueList(data.issues, t('No matching issues.', 'No issues found.')))
       : sections[view](context, csrf);
-  return page(issue?.title ?? filter?.name ?? project.name, nav + content, true);
+  return page(issue?.title ?? filter?.name ?? project.name, nav + content, true, { display });
 }

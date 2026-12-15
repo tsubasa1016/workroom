@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { profileClaims } from '../auth.js';
-import { homePage, profilePage, searchPage } from '../ui.js';
+import { localized } from '../i18n.js';
+import { accountAdminPage, renderProject, homePage, profilePage, searchPage } from '../ui.js';
 
 test('profile claims allow only bounded optional display fields', () => {
   assert.deepEqual(profileClaims({
@@ -33,4 +34,20 @@ test('legacy profile offers a neutral greeting and sign-in refresh guidance', ()
   assert.doesNotMatch(html, /Sign-in username/);
   assert.match(searchPage('', [], { name: 'Ada Example' }), /Welcome, <bdi>Ada Example/);
   assert.match(searchPage('', [], { preferred_username: 'ada' }), /Welcome, <bdi>ada/);
+});
+
+test('project and public help share the localized, accessible profile link only for signed-in users', () => {
+  const name = '林'.repeat(120);
+  const display = { given_name: name };
+  const data = { project: { id: 'p', name: 'Project' }, role: 'viewer', view: 'backlog', issues: [], filters: [] };
+  const help = actorDisplay => accountAdminPage('/admin', '/account', 'pilot', false, actorDisplay);
+  for (const [locale, prefix] of [['en', 'Welcome, '], ['zh-CN', '欢迎，']]) {
+    localized('pilot_language=' + locale, '/', () => {
+      for (const html of [renderProject(data, 'token', display), help(display)]) {
+        assert.ok(html.includes('href="/profile">' + prefix + '<bdi>' + name + '</bdi></a>'));
+        assert.match(html, /class="skip" href="#main"[\s\S]*class="brand"[\s\S]*class="profile-link"[\s\S]*id="main"/);
+      }
+      assert.doesNotMatch(help(), /href="\/profile"|Welcome,|欢迎，/);
+    });
+  }
 });

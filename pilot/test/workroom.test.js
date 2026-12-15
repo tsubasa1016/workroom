@@ -136,3 +136,21 @@ test('Overview renders fixed-date milestones, progress, attention and a read-onl
   }, 'token');
   assert.match(empty, /No project brief yet.*No issues yet.*No issues need attention.*No upcoming milestones.*No past milestones/s);
 });
+
+test('shared project reads keep each viewer’s greeting separate from project ownership', async t => {
+  const project = { id: 'p', name: 'Shared', owner_id: 'owner' };
+  t.mock.method(Pool.prototype, 'connect', async () => ({
+    async query(sql) {
+      if (sql.includes('FROM projects')) return { rows: [project] };
+      if (sql.includes('FROM memberships')) return { rows: [{ role: 'viewer' }] };
+      return { rows: [] };
+    },
+    release() {},
+  }));
+  const read = actor => readProject(actor, project.id, 'board', null, null, 'token',
+    new URLSearchParams(), { given_name: actor });
+  const [owner, viewer] = await Promise.all([read('owner'), read('viewer')]);
+  assert.match(owner, /href="\/profile">Welcome, <bdi>owner<\/bdi>/);
+  assert.match(viewer, /href="\/profile">Welcome, <bdi>viewer<\/bdi>/);
+  assert.doesNotMatch(viewer, /Welcome, <bdi>owner/);
+});

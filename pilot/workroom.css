@@ -1,4 +1,5 @@
 :root {
+  scroll-padding-top: 4rem;
   color-scheme: light;
   font: 100%/1.5 system-ui, sans-serif;
   color: #172d30;
@@ -15,15 +16,17 @@ body { margin: 0; }
 a { color: var(--accent); text-underline-offset: .18em; }
 a:hover { text-decoration-thickness: .15em; }
 :focus-visible { outline: 3px solid #98551d; outline-offset: 3px; }
-.skip { position: absolute; top: .5rem; left: .5rem; padding: .6rem 1rem; background: white; translate: 0 -200%; z-index: 1; }
+.skip { position: fixed; top: .5rem; left: .5rem; padding: .6rem 1rem; background: white; translate: 0 -200%; z-index: 3; }
 .skip:focus { translate: none; }
 .shell { width: min(74rem, 100% - 2rem); margin-inline: auto; }
-header { background: #142e30; color: white; }
-header .shell { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.4rem; min-height: 4rem; padding-block: .75rem; }
-header a { color: #e5f5ed; }
-header a:focus-visible { outline-color: #fff; outline-offset: 2px; }
-.profile-link { min-width: 0; max-width: 100%; overflow-wrap: anywhere; padding-block: .25rem; }
-.brand { display: flex; align-items: center; gap: .65rem; font-weight: 750; text-decoration: none; }
+header { position: sticky; top: 0; z-index: 2; }
+header, .navigation { background: #142e30; color: white; }
+header .shell { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; }
+.navigation .shell { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem 1.4rem; padding-block: .4rem .75rem; }
+header a, .navigation a { color: #e5f5ed; }
+header a:focus-visible, .navigation a:focus-visible { outline-color: #fff; outline-offset: 2px; }
+.profile-link { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-block: .25rem; }
+.brand { flex: none; display: flex; align-items: center; gap: .65rem; font-weight: 750; text-decoration: none; }
 .mark { display: grid; place-items: center; background: #b7e7cf; color: #173a32; width: 2rem; height: 2rem; border-radius: .45rem; }
 main { padding-block: clamp(1.5rem, 5vw, 3.5rem); overflow-wrap: anywhere; }
 h1, h2, h3, h4, p { margin: 0; }
@@ -101,7 +104,11 @@ button:hover { background: #0b5047; }
 .overview-counts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .overview-counts dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
 
-header .language { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.navigation .language { display: flex; white-space: nowrap; align-items: center; gap: .5rem; }
+@media (max-width: 24rem) {
+  header .shell, .navigation .shell { font-size: .875rem; gap: .5rem; }
+  .brand { gap: .35rem; }
+}
 .language button { padding: .35rem .6rem; border-color: currentColor; }
 .language [aria-pressed="true"] { background: white; color: #142e30; }
 .language button:focus-visible { outline: 3px solid white; outline-offset: 2px; }

@@ -45,7 +45,11 @@ async function readForm(req) {
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function handle(req, res) {
+async function optionalDisplay(actor, lookup) {
+  return await lookup(actor).catch(() => null) ?? {};
+}
+
+async function handle(req, res, navigation, { currentSession, userDisplay, readProject }) {
   if ((companyMode && req.headersDistinct.host?.length !== 1) || req.headers.host !== host || !req.url.startsWith('/') || req.url.startsWith('//')) throw new HttpError(400);
   const url = new URL(req.url, appOrigin);
   if (url.origin !== appOrigin) throw new HttpError(400);
@@ -56,9 +60,6 @@ async function handle(req, res) {
   if (!post && pathname === '/workroom.css') {
     res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
     return res.end(stylesheet);
-  }
-  if (!post && pathname === '/account-admin') {
-    return html(res, accountAdminPage(adminConsole, accountConsole, realm, companyMode));
   }
   if (post && (!validOrigin(req.headers.origin) || (companyMode && req.headersDistinct.origin?.length !== 1))) throw new HttpError(403);
   // Like login, this preference is available before a session exists.
@@ -101,6 +102,18 @@ async function handle(req, res) {
     return redirect(res, '/');
   }
 
+  if (!post && pathname === '/account-admin') {
+    // Public instructions remain available even if session lookup is unavailable.
+    let display;
+    try {
+      const actor = sessionDigest && await currentSession(sessionDigest);
+      if (actor) display = await optionalDisplay(actor, userDisplay);
+    } catch {
+      console.error('Account help identity unavailable.');
+    }
+    return html(res, accountAdminPage(adminConsole, accountConsole, realm, companyMode, display));
+  }
+
   const actor = await currentSession(sessionDigest);
   if (!actor) {
     if (!post && pathname === '/') return html(res, page('Workroom',
@@ -109,13 +122,19 @@ ${form('/login', null, '', t('Sign in with Keycloak'))}</section>`));
     throw new HttpError(401);
   }
 
+  // A verified session gets neutral navigation even when form validation fails.
+  navigation.display = {};
   const fields = post ? await readForm(req) : null;
   if (post && (fields.getAll('csrf').length !== 1 || !validCsrf(cookie, fields.get('csrf')))) {
     throw new HttpError(403);
   }
+  // Successful writes redirect without rendering.
+  if (post) navigation.actor = actor;
+  else navigation.display = await optionalDisplay(actor, userDisplay);
+  const { display } = navigation;
   const csrf = csrfToken(cookie);
   if (!post && pathname === '/profile') {
-    const [display, projects, issues] = await Promise.all([userDisplay(actor), home(actor), assignedWork(actor)]);
+    const [projects, issues] = await Promise.all([home(actor), assignedWork(actor)]);
     return html(res, profilePage(actor, csrf, display, projects, issues));
   }
   if (!post && (pathname === '/' || pathname === '/search')) {
@@ -123,11 +142,11 @@ ${form('/login', null, '', t('Sign in with Keycloak'))}</section>`));
     const search = (queries[0] ?? '').trim();
     if (queries.length > 1 || search.length > 120 || search.includes('\0')) throw new HttpError(400);
     if (pathname === '/search') {
-      const [display, issues] = await Promise.all([userDisplay(actor), searchIssues(actor, search)]);
+      const issues = await searchIssues(actor, search);
       return html(res, searchPage(search, issues, display));
     }
     if (queries.length) return redirect(res, '/search?' + new URLSearchParams({ q: search }));
-    const [display, projects] = await Promise.all([userDisplay(actor), home(actor)]);
+    const projects = await home(actor);
     return html(res, homePage(actor, csrf, projects, display));
   }
   if (post && pathname === '/logout') {
@@ -149,7 +168,7 @@ ${form('/login', null, '', t('Sign in with Keycloak'))}</section>`));
   }
   return post
     ? redirect(res, await writeProject(actor, id, resource, item, action, fields))
-    : html(res, await readProject(actor, id, resource, item, action, csrf, url.searchParams));
+    : html(res, await readProject(actor, id, resource, item, action, csrf, url.searchParams, display));
 }
 
 const errorMessages = {
@@ -157,37 +176,45 @@ const errorMessages = {
   405: 'Method unavailable', 413: 'Request too large', 415: 'Unsupported form format', 503: 'Service unavailable',
 };
 
-const server = createServer({ requestTimeout: 15000 }, (req, res) =>
-  localized(req.headers.cookie, req.method === 'GET' ? req.url : '/', () => respond(req, res)));
-
-async function respond(req, res) {
+export async function respond(req, res, reads = { currentSession, userDisplay, readProject }) {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', `default-src 'none'; style-src 'self'; style-src-attr 'unsafe-inline'; form-action 'self' ${idpOrigin}; frame-ancestors 'none'; base-uri 'none'`);
+  const navigation = {};
   try {
-    await handle(req, res);
+    await handle(req, res, navigation, reads);
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 503;
     if (status === 503) console.error('Pilot request failed.');
     if (!res.headersSent) {
       const message = t(errorMessages[status]);
-      html(res, page(message, `<p><a href="/">${t('Return to Workroom')}</a></p>`), status);
+      let display = navigation.display;
+      if (navigation.actor && status !== 503) {
+        display = await optionalDisplay(navigation.actor, reads.userDisplay);
+      }
+      html(res, page(message, `<p><a href="/">${t('Return to Workroom')}</a></p>`, false, { display }), status);
     } else {
       res.end();
     }
   }
 }
-server.on('error', () => {
-  console.error('Pilot listener failed.');
-  process.exit(1);
-});
-if (!/^[a-f0-9]{64}$/.test(process.env.PGPASSWORD ?? '')) {
-  console.error('Pilot database credentials are missing or invalid.');
-  process.exit(1);
+
+if (import.meta.main) {
+  const server = createServer({ requestTimeout: 15000 }, (req, res) =>
+    localized(req.headers.cookie, req.method === 'GET' ? req.url : '/', () => respond(req, res)));
+
+  server.on('error', () => {
+    console.error('Pilot listener failed.');
+    process.exit(1);
+  });
+  if (!/^[a-f0-9]{64}$/.test(process.env.PGPASSWORD ?? '')) {
+    console.error('Pilot database credentials are missing or invalid.');
+    process.exit(1);
+  }
+  if (companyMode && process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+    console.error('Company OIDC requires TLS verification.');
+    process.exit(1);
+  }
+  server.listen(4327, '0.0.0.0');
 }
-if (companyMode && process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
-  console.error('Company OIDC requires TLS verification.');
-  process.exit(1);
-}
-server.listen(4327, '0.0.0.0');
