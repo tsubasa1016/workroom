@@ -13,6 +13,8 @@ const commit = (await run('git', ['-C', repo, 'rev-parse', 'HEAD'])).toString().
 const list = async (data, prefix) => (await run('tar', ['-tzf', '-'], { input: data })).toString()
   .trim().split('\n').filter(name => !name.endsWith('/')).map(name => name.slice(prefix.length + 1));
 const checksum = data => createHash('sha256').update(data).digest('hex');
+// git get-tar-commit-id reads only the first two 512-byte tar blocks.
+const tarCommit = async tar => (await run('git', ['get-tar-commit-id'], { input: tar.subarray(0, 1024) })).toString().trim();
 
 test('demo accepts Docker Engine versions at or above 28.0.0 by SemVer precedence', () => {
   for (const version of ['28.0.0', '28.0.0+build.01', '28.0.1-rc.1', '28.1.0', '29.0.0-rc.1']) {
@@ -38,7 +40,7 @@ test('archives immutable Git files in a stable tar.gz with commit provenance', a
   assert.deepEqual(first, await archive(repo, commit, names, 'sample'));
   assert.deepEqual(await list(first, 'sample'), names.toSorted());
   const tar = await run('gzip', ['-dc'], { input: first });
-  assert.equal((await run('git', ['get-tar-commit-id'], { input: tar })).toString().trim(), commit);
+  assert.equal(await tarCommit(tar), commit);
   await assert.rejects(() => archive(repo, commit, ['pilot/not-a-release-file'], 'sample'), /Missing or invalid/);
   await assert.rejects(() => archive(repo, commit, ['pilot/test'], 'sample'), /Missing or invalid/);
 });
@@ -102,7 +104,7 @@ test('complete kits match the allowlists, share provenance and verify with SHA25
             ['-xOf', '-', name + '/pilot/pilot-realm.json'], { input: tar })).toString());
           assert.equal('users' in realm, false);
         }
-        assert.equal((await run('git', ['get-tar-commit-id'], { input: tar })).toString().trim(), releaseCommit);
+        assert.equal(await tarCommit(tar), releaseCommit);
       }
       for (const cwd of [first, second]) await run('sha256sum', ['-c', 'SHA256SUMS'], { cwd });
     } finally {
