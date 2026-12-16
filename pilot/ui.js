@@ -140,12 +140,9 @@ function overview({ project, role, actor, path, counts, attention, milestones, t
   const milestoneList = (entries, empty) => records(entries, entry =>
     `${escape(entry.name)} <time class="metadata" datetime="${escape(entry.due_date)}">${escape(entry.due_date)}</time>`, empty);
   const ordered = [...milestones].sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const overviewPath = path + '/overview';
   return `<div class="overview-grid">
-${panel(t('Project brief'), (project.brief ? `<p class="plain-text">${escape(project.brief)}</p>`
-    : `<p class="muted">${t('No project brief yet.')}</p>`) + (owner ? form(overviewPath, csrf,
-    `<label>${t('Brief')}<textarea name="brief" maxlength="2000">
-${escape(project.brief ?? '')}</textarea></label>`, t('Save brief')) : ''))}
+${panel(t('Project brief'), project.brief ? `<p class="plain-text">${escape(project.brief)}</p>`
+    : `<p class="muted">${t('No project brief yet.')}</p>`)}
 ${panel(t('Issue progress'), `<dl class="overview-counts">${statuses.map(status =>
     `<div><dt>${t(labels[status])}</dt><dd>${escape(counts[status])}</dd></div>`).join('')}</dl>
 <p>${total ? message('{percent}% complete', { percent: Math.floor(counts.done / total * 100) }) : t('No issues yet.')}</p>`)}
@@ -157,11 +154,20 @@ ${milestoneList(ordered.filter(entry => entry.due_date >= today), t('No upcoming
 <h3>${t('Past milestones')}</h3>${milestoneList(ordered.filter(entry => entry.due_date < today), t('No past milestones.'))}`)}
 ${panel(t('Project roster'), records(members, member =>
     `<strong>${escape(member.display_label ?? t('No display label'))}</strong> · ${t(roles[member.role])}
-${member.user_id === actor ? ' · ' + t('You') : ''}<span class="metadata">${t('App ID')} ${account(member.user_id)}</span>
-${owner ? `<details><summary>${t('Edit display label')}</summary>${form(overviewPath + '/' + escape(member.user_id), csrf,
-    `<label>${t('Project display label')}<input name="label" maxlength="120" value="${escape(member.display_label ?? '')}"></label>`,
-    t('Save display label'))}</details>` : ''}`))}
-</div>`;
+${member.user_id === actor ? ' · ' + t('You') : ''}<span class="metadata">${t('App ID')} ${account(member.user_id)}</span>`))}
+</div>
+${owner ? overviewEditor(path + '/overview', project.brief, members, csrf) : ''}`;
+}
+
+function overviewEditor(path, brief, members, csrf) {
+  return `<details class="overview-edit"><summary>${t('Edit overview')}</summary>
+${form(path, csrf, `<label>${t('Brief')}<textarea name="brief" maxlength="2000">
+${escape(brief ?? '')}</textarea></label>`, t('Save brief'))}
+${members.map(member => form(path + '/' + escape(member.user_id), csrf,
+    `<label><span class="metadata">${t('App ID')} ${account(member.user_id)}</span>
+${t('Project display label')}<input name="label" maxlength="120" value="${escape(member.display_label ?? '')}"></label>`,
+    t('Save display label'))).join('')}
+</details>`;
 }
 
 function backlog({ issues, filters, path, edit }, csrf) {

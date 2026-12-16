@@ -53,8 +53,8 @@ label { display: grid; gap: .3rem; font-weight: 650; }
 input, select, textarea, button { font: inherit; }
 input, select, textarea { width: 100%; min-width: 0; padding: .55rem .65rem; border: 1px solid #708984; border-radius: .4rem; color: var(--ink); background: white; }
 textarea { resize: vertical; }
-button { justify-self: start; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .4rem; background: var(--accent); color: white; font-weight: 700; cursor: pointer; }
-button:hover { background: #0b5047; }
+button, .overview-edit > summary { justify-self: start; padding: .55rem 1rem; border: 1px solid transparent; border-radius: .4rem; background: var(--accent); color: white; font-weight: 700; cursor: pointer; }
+button:hover, .overview-edit > summary:hover { background: #0b5047; }
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1rem; }
 .lane { background: #e6eee8; }
 .card + .card { margin-top: .65rem; }
@@ -101,6 +101,10 @@ button:hover { background: #0b5047; }
 
 .overview-grid .panel { min-width: 0; margin-bottom: 0; }
 .overview-grid .records + h3, .overview-grid .muted + h3 { margin-top: 1rem; }
+.overview-edit { margin-top: 1rem; max-width: 42rem; overflow-wrap: anywhere; }
+.overview-edit > summary { width: fit-content; max-width: 100%; }
+.overview-edit form { margin-top: 1rem; grid-template-columns: minmax(0, 1fr); }
+.overview-edit button { max-width: 100%; }
 .overview-counts { display: flex; flex-wrap: wrap; gap: 1rem 2rem; }
 .overview-counts dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
 

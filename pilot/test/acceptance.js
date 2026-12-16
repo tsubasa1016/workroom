@@ -423,6 +423,12 @@ try {
   await post(owner, overview, a, { brief });
   await post(owner, overview + '/' + a.id, a, { label });
   await post(owner, overview + '/' + b.id, a, { label });
+  const reopened = (await owner(overview)).body.split('<details class="overview-edit"><summary>Edit overview</summary>')[1];
+  check(reopened?.includes(escapedBrief + '</textarea>'));
+  for (const user of [a, b]) {
+    const fields = reopened.split('action="' + overview + '/' + user.id + '"')[1]?.split('</form>')[0];
+    check(fields?.includes('<code>' + user.id + '</code>') && fields.includes('value="' + escapedLabel + '"'));
+  }
   await post(owner, overview + '/' + b.id, a, { label, csrf: '' }, 403);
   await post(owner, overview + '/' + b.id, a, [['label', label], ['label', 'duplicate']], 400);
   await post(owner, sibling + '/overview/' + b.id, a, { label }, 404);

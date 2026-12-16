@@ -205,3 +205,31 @@ test('English retains context-specific fallback labels and dependency links', ()
   assert.match(viewPage('gantt', { issues: [issue, { ...issue, id: 'b', title: 'Next' }],
     dependencies: [{ predecessor_id: id, successor_id: 'b' }] }), />Group<\/a> → <a [^>]+>Next<\/a>/);
 });
+
+for (const [lang, edit, appId] of [['en', 'Edit overview', 'App ID'], ['zh-CN', '编辑概览', '用户 ID']]) {
+  test('Overview ends with one closed owner editor in ' + lang, () => localized('pilot_language=' + lang, '/', () => {
+    const data = { project: { id, name: 'Test', brief: '<Brief>' }, attention: [],
+      counts: { open: 0, 'in-progress': 0, done: 0 },
+      members: ['first', 'second'].map(user_id => ({ user_id, role: 'editor', display_label: '"Same"' })) };
+    const html = viewPage('overview', data);
+    const [read, editor, ...extra] = html.split('<details');
+    assert.ok(editor && !extra.length);
+    assert.match(read, /&lt;Brief&gt;.*<code>first<\/code>.*<code>second<\/code>.*<\/section>\s*<\/div>\s*$/s);
+    assert.doesNotMatch(read, /name="(brief|label)"/);
+    assert.ok(editor.startsWith(' class="overview-edit"><summary>' + edit + '</summary>'));
+    const forms = editor.split('</details>')[0].split('<form').slice(1);
+    assert.equal(forms.length, 3);
+    assert.match(forms[0], /name="brief"[^>]*>\s*&lt;Brief&gt;<\/textarea>/);
+    data.members.forEach(({ user_id }, index) => {
+      const form = forms[index + 1];
+      assert.ok(form.includes('/overview/' + user_id + '"'));
+      assert.ok(form.includes(appId + ' <code>' + user_id + '</code>'));
+      assert.match(form, /name="label"[^>]*value="&quot;Same&quot;"/);
+    });
+    for (const role of ['editor', 'viewer']) {
+      const page = viewPage('overview', { ...data, role });
+      assert.doesNotMatch(page, /<details|name="(brief|label)"/);
+      assert.ok(!page.includes(edit));
+    }
+  }));
+}

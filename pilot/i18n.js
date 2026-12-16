@@ -187,7 +187,7 @@ const chinese = new Map([
   ['This list shows at most ten matching issues.', '最多显示 10 个已逾期或未分配负责人的未完成工作项。'],
   ['Upcoming milestones', '今天及以后的里程碑（UTC）'],
   ['Past milestones', '今天之前的里程碑（UTC）'],
-  ['Edit display label', '编辑成员显示名称'],
+  ['Edit overview', '编辑概览'],
   ['Project display label', '该成员在本项目中的显示名称'],
   ['Rank', '待办列表顺序'],
   ['Apply scope', '应用筛选'],
