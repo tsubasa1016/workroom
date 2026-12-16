@@ -59,6 +59,51 @@ test('allowlists isolate demo assets and omit local build and runtime material',
   }
 });
 
+test('demo seed preserves profile identities and maps Chinese copy to the original project and schedule', () => {
+  const seed = readFileSync(join(repo, 'deploy/demo/paper-trail.sql'), 'utf8');
+  const guide = readFileSync(join(repo, 'deploy/demo/README.md'), 'utf8');
+  // The fixture uses simple VALUES tuples with quoted strings and integer ranks.
+  function rows(table) {
+    const values = seed.split(`INSERT INTO ${table} (`)[1].split('VALUES')[1].split(';')[0];
+    return Array.from(values.matchAll(/\(([^()]*)\)/g), ([, tuple]) =>
+      Array.from(tuple.matchAll(/'([^']*)'|(\d+)/g), ([, value, rank]) => value ?? Number(rank)));
+  }
+  const id = n => '651f0000-0000-4000-8000-' + String(n).padStart(12, '0');
+  const issuer = 'http://127.0.0.1:8187/realms/pilot';
+  assert.deepEqual(rows('identities'), [
+    [id(1), issuer, 'e2120000-0000-4000-8000-000000000001', 'Rowan', 'Rowan Folio', 'paper-owner'],
+    [id(2), issuer, 'e2120000-0000-4000-8000-000000000002', 'Quinn', 'Quinn Ream', 'paper-editor'],
+    [id(3), issuer, 'e2120000-0000-4000-8000-000000000003', 'Avery', 'Avery Quill', 'paper-viewer'],
+  ]);
+  const project = id(10);
+  assert.deepEqual(rows('memberships'), [
+    [project, id(2), 'editor', 'Quinn Ream'],
+    [project, id(3), 'viewer', 'Avery Quill'],
+  ]);
+  assert.deepEqual(rows('projects'), [
+    [project, id(1), '纸间文具订阅计划', '推出纸间文具订阅服务，从核对封面样稿到寄出首批订阅盒。', 'Rowan Folio'],
+  ]);
+  assert.deepEqual(rows('epics'), [
+    [project, id(21), '设计系列文具'], [project, id(22), '筹备发货'],
+  ]);
+  assert.deepEqual(rows('milestones'), [
+    [project, id(31), '确认付印', '2027-02-12'], [project, id(32), '寄出首批订阅盒', '2027-02-26'],
+  ]);
+  assert.deepEqual(rows('issues'), [
+    [project, id(41), '选定纸张', 'done', 1, id(21), id(1), '2027-02-01', '2027-02-04'],
+    [project, id(42), '核对封面样稿', 'in-progress', 2, id(21), id(2), '2027-02-05', '2027-02-12'],
+    [project, id(43), '打包首批订阅盒', 'open', 3, id(22), id(2), '2027-02-15', '2027-02-26'],
+  ]);
+  assert.deepEqual(rows('dependencies'), [[project, id(42), id(43)]]);
+  for (const table of ['projects', 'epics', 'milestones', 'issues']) {
+    for (const row of rows(table)) {
+      for (const field of row.slice(2, table === 'projects' ? 4 : 3)) {
+        assert.ok(guide.includes(field), `Missing demo expectation: ${field}`);
+      }
+    }
+  }
+});
+
 test('fresh installs have distinct project identifiers and credentials with stable fictional identities', () => {
   const realm = JSON.parse(readFileSync(join(repo, 'pilot/pilot-realm.json'), 'utf8'));
   const seed = readFileSync(join(repo, 'deploy/demo/paper-trail.sql'), 'utf8');
