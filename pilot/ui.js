@@ -175,9 +175,10 @@ ${[
 ].map(([value, label, action]) =>
     `<button name="direction" value="${value}" aria-label="${message(action, { title: issue.title })}">${t(label)}</button>`).join('')}</form>` : ''}`,
   t('No issues yet.'));
+  const guidance = t('Shared filter guidance', '');
   return `<div class="split">${panel(t('Backlog'), ordered)}
 <div>${edit ? panel(t('Create issue'), form(path + '/issues', csrf, field(t('Issue title', 'Title'), 'title'), t('Create issue'))) : ''}
-${panel(t('Shared filters'), records(filters, filter =>
+${panel(t('Shared filters'), (guidance ? `<p class="muted">${guidance}</p>` : '') + records(filters, filter =>
     `<a href="${path}/filters/${filter.id}">${escape(filter.name)}</a> <span class="metadata">${t(labels[filter.status])}</span>`, t('No shared filters yet.', 'No items yet.')) +
     (edit ? form(path + '/filters', csrf, field(t('Filter name', 'Name'), 'name') + statusField(), t('Save filter')) : ''))}</div></div>`;
 }
@@ -228,7 +229,7 @@ function gantt({ issues, milestones, dependencies, path, edit }, csrf) {
     const predecessor = issueById.get(predecessor_id);
     const successor = issueById.get(successor_id);
     const conflict = predecessor.finish_date && successor.start_date && predecessor.finish_date > successor.start_date;
-    return `${issueLink(predecessor)} → ${issueLink(successor)} ${conflict ? `<span class="conflict">${t('Schedule conflict')}</span>` : ''}
+    return `${t('Predecessor prefix', '')}${issueLink(predecessor)} → ${t('Successor prefix', '')}${issueLink(successor)} ${conflict ? `<span class="conflict">${t('Schedule conflict')}</span>` : ''}
 ${edit ? form(path + '/dependencies', csrf, hidden('predecessor', predecessor_id) + hidden('successor', successor_id) +
       hidden('operation', 'remove'), t('Remove dependency')) : ''}`;
   }, t('No dependencies yet.', 'No items yet.'));
@@ -253,7 +254,8 @@ function plan({ view, issues, path, edit, epics, sprints }, csrf) {
   const sprint = view === 'sprints';
   const label = sprint ? t('Sprints') : t('Epics');
   const entries = sprint ? sprints : epics;
-  return panel(label, records(entries, entry => `<h3>${escape(entry.name)}</h3>
+  const guidance = !sprint && edit ? t('Epic guidance', '') : '';
+  return panel(label, (guidance ? `<p class="muted">${guidance}</p>` : '') + records(entries, entry => `<h3>${escape(entry.name)}</h3>
 ${sprint ? `<p class="metadata">${range(entry.start_date, entry.finish_date)}</p>
 <p><a href="${path}/board?sprint=${entry.id}">${t('View sprint board')}</a></p>` : ''}
 ${issueList(issues.filter(issue => issue[sprint ? 'sprint_id' : 'epic_id'] === entry.id), t('No issues yet.', 'No issues found.'))}`, t(sprint ? 'No sprints yet.' : 'No epics yet.', 'No items yet.'))
@@ -267,23 +269,24 @@ function membership({ path, members, role }, csrf) {
     t('Grant access')) + records(members, member => `${account(member.user_id)} · ${t(roles[member.role])}
 ${member.role === 'owner' ? '' : `<div class="membership-actions">
 ${form(path + '/members', csrf, hidden('user', member.user_id) + membershipField(member.role), t('Save role'))}
-${form(path + '/members/' + member.user_id + '/remove', csrf, '', t('Remove access'))}</div>`}`));
+${form(path + '/members/' + member.user_id + '/remove', csrf,
+  `<p>${t('Removing access will unassign all work items assigned to this member in this project.')}</p>`, t('Remove access'))}</div>`}`));
 }
 
 function issueDetail({ issue, comments, subtasks, epics, sprints, members, edit }, csrf) {
   const path = issueUrl(issue);
-  const entryChoices = entries => [['', t('None')], ...entries.map(entry => [entry.id, entry.name])];
-  const nameOf = (entries, id) => escape(entries.find(entry => entry.id === id)?.name ?? t('None'));
+  const entryChoices = (entries, empty) => [['', t(empty, 'None')], ...entries.map(entry => [entry.id, entry.name])];
+  const nameOf = (entries, id, empty) => escape(entries.find(entry => entry.id === id)?.name ?? t(empty, 'None'));
   const details = `<p class="metadata">${t('Rank')} ${issue.rank} · ${language() === 'en' ? `<strong>${escape(issue.status)}</strong> (${t(labels[issue.status])})` : `<strong>${t(labels[issue.status])}</strong>`}</p>
-<p>${t('Epic')} · ${nameOf(epics, issue.epic_id)}</p><p>${t('Sprint')} · ${nameOf(sprints, issue.sprint_id)}</p>
+<p>${t('Epic')} · ${nameOf(epics, issue.epic_id, 'No epic')}</p><p>${t('Sprint')} · ${nameOf(sprints, issue.sprint_id, 'No sprint')}</p>
 <p>${t('Assignee')} · ${issue.assignee_id ? account(issue.assignee_id) : t('Unassigned')}</p>
 ${edit ? form(path, csrf, statusField(issue.status), t('Update status')) + form(path + '/details', csrf,
-  field(t('Issue title', 'Title'), 'title', issue.title) + select(t('Epic'), 'epic', entryChoices(epics), issue.epic_id)
-  + select(t('Sprint'), 'sprint', entryChoices(sprints), issue.sprint_id)
+  field(t('Issue title', 'Title'), 'title', issue.title) + select(t('Epic'), 'epic', entryChoices(epics, 'No epic'), issue.epic_id)
+  + select(t('Sprint'), 'sprint', entryChoices(sprints, 'No sprint'), issue.sprint_id)
   + select(t('Assignee'), 'assignee', [['', t('Unassigned')], ...members.map(member =>
     [member.user_id, member.user_id + ' · ' + t(roles[member.role])])], issue.assignee_id), t('Save details')) : ''}`;
   return `<div class="split">${panel(t('Issue details'), details)}<div>
-${panel(t('Subtasks'), records(subtasks, subtask => `${escape(subtask.title)} · ${subtask.done ? t('Done') : t('Open')}
+${panel(t('Subtasks'), records(subtasks, subtask => `${escape(subtask.title)} · ${subtask.done ? t('Done') : t('Incomplete subtask', 'Open')}
 ${edit ? form(path + '/subtasks', csrf, hidden('subtask', subtask.id) + hidden('done', !subtask.done),
     subtask.done ? t('Reopen') : t('Complete')) : ''}`, t('No subtasks yet.', 'No items yet.')) + (edit ? form(path + '/subtasks', csrf, field(t('Subtask title', 'Title'), 'title'), t('Add subtask')) : ''))}
 ${panel(t('Comments'), records(comments, comment => `<p class="metadata">${account(comment.author_id)}

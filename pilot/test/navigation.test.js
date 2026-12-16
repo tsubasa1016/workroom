@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { localized } from '../i18n.js';
 import { csrfToken } from '../auth.js';
 import { respond } from '../server.js';
 import { renderProject } from '../ui.js';
@@ -10,6 +11,7 @@ const unavailable = async () => { throw new Error('unavailable'); };
 async function request(url, overrides = {}, method = 'GET') {
   const headers = { host: 'localhost:4327', origin: 'http://localhost:4327', cookie: 'pilot_session=' + 'a'.repeat(43) };
   const req = { method, url, headers };
+  if (method === 'POST' && url === '/language') headers.origin = 'https://invalid.example';
   if (method === 'POST' && url === '/missing') {
     headers['content-type'] = 'application/x-www-form-urlencoded';
     req.iterator = async function* () { yield Buffer.from('csrf=' + csrfToken('a'.repeat(43))); };
@@ -62,4 +64,18 @@ test('concurrent requests keep named and fallback greetings separate', async () 
   assert.match(named.body, /Welcome, <bdi>Ada</);
   assert.match(fallback.body, /Welcome, <bdi>Workspace user</);
   assert.doesNotMatch(fallback.body, /Ada/);
+});
+
+test('Chinese landing and errors keep invalid input, security denial and hidden resources distinct', async () => {
+  const get = (url, overrides, method) => localized('pilot_language=zh-CN', url, () => request(url, overrides, method));
+  assert.match((await get('/', { currentSession: async () => null })).body, /与团队一起规划项目、跟踪工作进度。/);
+  for (const [url, method, status, title] of [
+    ['/search?q=a&q=b', 'GET', 400, '请求无效，请检查后重试'],
+    ['/language', 'POST', 403, '出于安全考虑，已拒绝此请求'],
+    ['/missing', 'GET', 404, '无法访问此页面'],
+  ]) {
+    const result = await get(url, {}, method);
+    assert.equal(result.status, status);
+    assert.ok(result.body.includes('<h1>' + title + '</h1>'));
+  }
 });

@@ -286,7 +286,7 @@ try {
   const landing = await anonymous('/', { referrerPolicy: 'same-origin' });
   check(landing.body.includes('<html lang="en">') && landing.body.includes('aria-label="Language"'));
   check((await switchLanguage(anonymous, '/', 'zh-CN')).includes('使用 Keycloak 登录'));
-  check((await anonymous('/')).body.includes('规划和跟踪项目'));
+  check((await anonymous('/')).body.includes('与团队一起规划项目、跟踪工作进度。'));
   check((await anonymous('/account-admin')).body.includes('账户管理'));
   check((await anonymous('/profile', { expected: 401 })).body.includes('请先登录'));
   for (const returnTo of ['//example.invalid', '/callback?code=x', '/logout', '/login', '/profile/../search']) {
@@ -344,8 +344,8 @@ try {
   const translated = await switchLanguage(owner, search, 'zh-CN');
   check(translated.includes('搜索工作项') && translated.includes('>' + title + '</a>'));
   const chineseProfile = (await owner('/profile')).body;
-  check(chineseProfile.includes('个人资料') && chineseProfile.includes('我的未完成工作项'));
-  check((await owner('/search')).body.includes('输入工作项标题进行搜索。'));
+  check(chineseProfile.includes('个人资料') && chineseProfile.includes('分配给我的未完成工作项'));
+  check((await owner('/search')).body.includes('输入完整或部分标题，搜索您有权查看的工作项。'));
   check((await member('/profile')).body.includes('Your profile'));
   await post(owner, issue + '/comments', a, { comment: 'Comments' });
   const localizedIssue = (await owner(issue)).body;
@@ -490,7 +490,7 @@ try {
   const scoped = project + '/board?sprint=' + sprint;
   const chineseBoard = await switchLanguage(owner, scoped, 'zh-CN');
   checkGreeting(chineseBoard, ownerUser, '欢迎，');
-  check(chineseBoard.includes('迭代范围') && hasLink(chineseBoard, issue) && !hasLink(chineseBoard, secondIssue));
+  check(chineseBoard.includes('按迭代筛选') && hasLink(chineseBoard, issue) && !hasLink(chineseBoard, secondIssue));
   await switchLanguage(owner, scoped, 'en');
   const sprintBoard = (await owner(project + '/board?sprint=' + sprint)).body;
   check(hasLink(sprintBoard, issue) && !hasLink(sprintBoard, secondIssue));

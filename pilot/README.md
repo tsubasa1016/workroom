@@ -148,17 +148,33 @@ namespace and theme cache. Run
 Check both languages on the welcome screen, after login and after logout.
 Use the Hermes acceptance commands above on the separate throwaway stack.
 
-### WR-ZH-002 · Simplified Chinese editorial guide
+### WR-ZH-002 / WR-ZH-004 · Simplified Chinese editorial guide
+
+WR-ZH-004 reviewed the shared company and demo SSR routes, catalog, dynamic
+labels and accessible names across landing, account help, errors, navigation,
+dashboard, profile, search, project views, saved filters and issue details.
+Both releases ship the same owned Keycloak titles (Workroom / 登录 Workroom).
+Keep stored content (including demo data), operator CLI output and upstream
+Keycloak screens outside the catalog. Keep 400 generic, 403 a security denial
+and 404 neutral about resource existence.
 
 | English | Mainland Chinese | Usage |
 | --- | --- | --- |
 | Dashboard / Workroom dashboard | 工作台 / 我的工作台 | Use 工作台 in global navigation and 我的工作台 for the signed-in page heading and title where users open and create projects. |
 | Issue | 工作项 | Use 工作项标题 for search and creation, 前置工作项 and 后续工作项 for dependencies. |
 | Backlog / Board | 待办列表 / 看板 | Give each rank button a complete accessible name such as 将“标题”上移. |
-| Epic / Sprint | 史诗（Epic） / 迭代 | Keep Epic in parentheses for clarity. |
-| Name | 姓名 / 项目名称 / 筛选器名称 / 里程碑名称 | Identify the person or object in the field label. 成员显示名称 belongs to a member within one project. |
+| To top | 移至列表顶部 | Use 将“{title}”移至待办列表顶部 for the accessible name. This moves the item once. Later moves can change its position. |
+| Epic / Sprint | 工作项分组 / 迭代 | Group related items across disciplines. Use 未分组 and 未安排迭代 for empty selections. |
+| Sprint scope / Shared filters | 按迭代筛选 / 共享筛选条件 | The board filters by iteration. A saved view selects the current items matching one status in this project. |
+| Overview / Gantt / Rank | 项目概览 / 甘特图 / 待办列表顺序 | Rank orders the backlog, including when shown on filtered cards. |
+| App ID / Project display label | 用户 ID / 该成员在本项目中的显示名称 | Identify the user across projects and label that member within one project. |
+| Grant access / Save role / Remove access | 授予项目访问权限 / 保存项目角色 / 撤销项目访问权限 | These actions affect project membership. Keycloak manages accounts. |
+| Removing access will unassign all work items assigned to this member in this project. | 撤销权限后，本项目中分配给该成员的所有工作项都将变为未分配。 | Show only beside Remove access. Saving a role preserves assignments. |
+| Predecessor → Successor | 前置工作项 → 后续工作项 | The successor depends on the predecessor. |
+| Reopen / Complete subtask | 标为未完成 / 标为已完成 | Toggle a boolean separately from the work item status. |
+| Name | 姓名 / 项目名称 / 筛选条件名称 / 里程碑名称 | Identify the person or object in the field label. 成员显示名称 belongs to a member within one project. |
 | Assignee / Unassigned | 负责人 / 未分配 | The profile lists up to ten unfinished work items assigned to the signed-in user. |
-| Schedule / Milestone | 排期 / 里程碑 | Past dates alone say nothing about completion. 已完成 50% counts completed work items. |
+| Schedule / Milestone | 排期 / 里程碑 | Group by UTC date with today included in the upcoming list. Past dates alone say nothing about completion. 已完成 50% counts completed work items. |
 | Realm | 域 | Preserve identifiers such as `pilot` literally. |
 
 Keep static copy in `i18n.js`. Use the second argument of `t` to retain an existing
