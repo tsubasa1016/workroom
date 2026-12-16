@@ -135,7 +135,7 @@ async function login(jar, user, { switchAccount = false, language = 'en' } = {})
   await jar(redirect, { expected: 400, referrerPolicy: 'no-referrer' }); // Single-use callback.
   const { body } = await jar('/');
   if (language === 'zh-CN') {
-    check(body.includes('Workroom 仪表板') && body.includes('欢迎，<bdi>' + user.firstName));
+    check(body.includes('我的工作台') && body.includes('欢迎，<bdi>' + user.firstName));
     await switchLanguage(jar, '/', 'en');
   }
   const english = language === 'en' ? body : (await jar('/')).body;

@@ -152,6 +152,7 @@ Use the Hermes acceptance commands above on the separate throwaway stack.
 
 | English | Mainland Chinese | Usage |
 | --- | --- | --- |
+| Dashboard / Workroom dashboard | 工作台 / 我的工作台 | Use 工作台 in global navigation and 我的工作台 for the signed-in page heading and title where users open and create projects. |
 | Issue | 工作项 | Use 工作项标题 for search and creation, 前置工作项 and 后续工作项 for dependencies. |
 | Backlog / Board | 待办列表 / 看板 | Give each rank button a complete accessible name such as 将“标题”上移. |
 | Epic / Sprint | 史诗（Epic） / 迭代 | Keep Epic in parentheses for clarity. |

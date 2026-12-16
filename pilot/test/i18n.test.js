@@ -75,6 +75,13 @@ const sample = { project: { id, name: 'Search' }, role: 'owner', members: [], is
   epics: [], sprints: [], filters: [], milestones: [], dependencies: [] };
 const viewPage = (view, extra = {}) => renderProject({ ...sample, view, ...extra }, 'csrf');
 
+test('Chinese dashboard navigation, heading and document title', () => zh(() => {
+  const html = homePage(id, 'csrf', []);
+  assert.ok(html.includes('<a href="/">工作台</a>'));
+  assert.ok(html.includes('<h1>我的工作台</h1>'));
+  assert.ok(html.includes('<title>我的工作台 | Workroom</title>'));
+}));
+
 test('Chinese names, search, assignment and planning copy reflect the field context', () => zh(() => {
   assert.match(searchPage('', []), /搜索工作项.*输入工作项标题进行搜索。/s);
   assert.match(homePage(id, 'csrf', []), /项目名称<input/);
