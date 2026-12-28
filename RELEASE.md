@@ -13,7 +13,7 @@ Supply the full commit ID approved for release. Both archives use explicit file 
 | Kit | Entry point |
 | --- | --- |
 | `workroom-<commit>-clean.tar.gz` | [`deploy/company/README.md`](deploy/company/README.md) for company deployment |
-| `workroom-<commit>-demo.tar.gz` | `deploy/demo/README.md` for the opt-in, disposable localhost demo |
+| `workroom-<commit>-demo.tar.gz` | [`deploy/demo/README.md`](deploy/demo/README.md) for the opt-in, disposable localhost demo |
 
 The clean kit carries the account-free pilot realm template because company bootstrap uses it. The demo launcher generates all installation credentials at runtime. The allowlists exclude tests, repository metadata, dependencies, runtime directories, database copies, backups and credential files.
 

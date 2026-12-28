@@ -1,8 +1,7 @@
 # Workroom company deployment
 
-**Staging only.** Private draft `v0.1.0-rc.1` targets `30cf2d3f068805c62476bc8162a288eaca94c886`.
-Corporate TLS, full browser flows and recovery still need site evidence. Production approval is pending.
-Keep this runbook alongside the pinned source. The draft may contain an earlier guide.
+**Staging only.** Corporate TLS, full browser flows and recovery still need site evidence. Production approval is pending.
+Keep this runbook alongside the pinned source. Record the release tag and full commit SHA with the deployment.
 
 ## 1. Prepare a dedicated VM
 
@@ -14,11 +13,13 @@ Keep this runbook alongside the pinned source. The draft may contain an earlier 
 
 Use a fresh Bash session without exported `COMPANY_*`, `COMPOSE_*` or application overrides. Disable tracing. Stop on errors.
 Start in a new private download directory outside any checkout. Keep the same shell through startup.
+At the prompt, set `commit` from the independently approved release record for the intended tag. Use the full 40-character lowercase hexadecimal commit SHA. Stop if the record is unavailable or the tag points to a different commit.
 
 ```bash
 set -euo pipefail
 umask 077
-commit=30cf2d3f068805c62476bc8162a288eaca94c886
+IFS= read -r -p 'Approved full commit SHA: ' commit
+[[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid commit SHA' >&2; exit 1; }
 prefix=workroom-${commit}-clean
 kit=$prefix.tar.gz
 printf '%s\n' "$kit"
@@ -26,9 +27,7 @@ printf '%s\n' "$kit"
 
 ## 2. Obtain one approved source
 
-**Private kit.** Sign in to [tsubasa1016/workroom](https://github.com/tsubasa1016/workroom) (private branch `release/workroom-preview`). Pre-provisioned SSO is optional for GitHub access unless the organization requires it. Open Releases and the named draft.
-Draft visibility requires repository push access. If unavailable, ask an authorized release custodian for a controlled transfer.
-Confirm the full target with the release owner. Download the exact printed asset and `SHA256SUMS` into this directory.
+**Clean kit.** Download the tagged release’s clean archive (`workroom-<commit>-clean.tar.gz`) and `SHA256SUMS` into this directory. Require the exact filename printed above. If needed, arrange a controlled transfer through an authorized release custodian.
 Avoid generated source archives. Authenticate the manifest against an independently approved copy or digest before trusting it.
 
 The assembler writes a lowercase SHA-256, two spaces and a basename for each of two kits.
@@ -126,7 +125,7 @@ fi
 Corporate bundles must contain only PEM CA certificates. Bootstrap copies the bundle, generates a unique project and writes the realm and independent credentials under mode 0700 with 0600 env files.
 Never source env files, print rendered configuration or copy credentials into tickets.
 
-**Every session**, start a clean Bash shell as in section 1. Run the safety settings below first, set `ROOT` to the verified absolute source root and `commit` to the deployed full SHA from the change record (section 1 only for that exact draft). Repeat section 3 with recorded values, then rebuild the array below. Skip bootstrap on subsequent sessions.
+**Every session**, start a clean Bash shell as in section 1. Run the safety settings below first, set `ROOT` to the verified absolute source root and `commit` to the deployed full SHA from the independently approved release record for that deployment. Repeat section 3 with recorded values, then rebuild the array below. Skip bootstrap on subsequent sessions.
 
 ```bash
 set +x
@@ -278,7 +277,7 @@ If preflight fails, leave writers running and correct the inputs or mount. Keep 
    ```
 
 3. Attach the recovered cluster to the recovery project's `db-data` volume while offline. Validate health, start the matching stack without bootstrap, repeat section 7 and verify known records and memberships before any approved cutover.
-4. Before upgrades rehearse migrations and rollback in isolation. Take a coordinated backup, retain the old tree and use the new verified tree with the existing runtime and CA choice. Follow release-specific migration instructions. DB init runs only on empty storage and realm import skips existing realms.
+4. Before upgrades rehearse migrations and rollback in isolation. Take a coordinated backup using the deployed commit and retain the old tree. In a fresh shell, repeat sections 1 and 2 with the new tag’s independently approved full commit SHA and clean archive. Rebuild the section 5 stack array from the new verified tree with the existing runtime, project and CA choice. Skip bootstrap. Follow release-specific migration instructions. DB init runs only on empty storage and realm import skips existing realms.
 5. If checks fail, close ingress and stop writers. Restore the matched pre-upgrade databases, roles, runtime and previous build in isolation before switching back. Reconcile later writes explicitly. Regenerating files cannot rotate live passwords or migrate an issuer.
 
 ## WR-I18N-001 language rollout
