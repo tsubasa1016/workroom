@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+.next/
+dist/
+build/
+coverage/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Local logs
+*.log
+
+# Agent credentials and private configuration
+.hermes/
+.claude/settings.local.json
+.codex/
+
+# Operating system
+.DS_Store
+Thumbs.db

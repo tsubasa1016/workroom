@@ -1,0 +1,6 @@
+services:
+  app:
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/workroom/company-ca.pem
+    volumes:
+      - "${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/company-ca.pem:/etc/workroom/company-ca.pem:ro"

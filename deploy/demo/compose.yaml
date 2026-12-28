@@ -1,0 +1,57 @@
+name: ${DEMO_PROJECT:?Run the demo initializer}
+services:
+  db:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    env_file: ["${DEMO_RUNTIME:?Run the demo initializer}/db.env"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../../pilot/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
+      - ../../pilot/schema.sql:/pilot-schema.sql:ro
+      - ../../pilot/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
+      - ../../pilot/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
+      - ./paper-trail.sql:/docker-entrypoint-initdb.d/30-paper-trail.sql:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "pilot"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  idp:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        umask 077
+        mkdir -p /opt/keycloak/data/import
+        printf '%s\n' "$$DEMO_REALM_JSON" > /opt/keycloak/data/import/pilot-realm.json
+        unset DEMO_REALM_JSON
+        exec /opt/keycloak/bin/kc.sh start-dev --import-realm --http-port=8187 --hostname=http://127.0.0.1:8187 --hostname-strict=true
+    env_file: ["${DEMO_RUNTIME:?Run the demo initializer}/idp.env"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: pilot_keycloak
+    volumes:
+      - ../../pilot/themes/workroom:/opt/keycloak/themes/workroom:ro
+    ports:
+      - "127.0.0.1:8187:8187"
+      - "127.0.0.1:4327:4327"
+    networks: [default, database]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    build:
+      context: ../../pilot
+    env_file: ["${DEMO_RUNTIME:?Run the demo initializer}/app.env"]
+    environment:
+      WORKROOM_MODE: pilot
+    network_mode: service:idp
+    depends_on:
+      idp:
+        condition: service_started
+networks:
+  database:
+    internal: true
+volumes:
+  db-data:

@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    env_file:
+      - ${PILOT_RUNTIME_DIR:-.runtime}/db.env
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
+      - ./schema.sql:/pilot-schema.sql:ro
+      - ./ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
+      - ./workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
+    networks: [database]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 2s
+      retries: 25
+  idp:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: [start-dev, --import-realm, --http-port=8187, --hostname=http://127.0.0.1:8187, --hostname-strict=true]
+    env_file:
+      - ${PILOT_RUNTIME_DIR:-.runtime}/idp.env
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: pilot_keycloak
+    volumes:
+      - ./pilot-realm.json:/opt/keycloak/data/import/pilot-realm.json:ro
+      - ./themes/workroom:/opt/keycloak/themes/workroom:ro
+    ports:
+      - "127.0.0.1:8187:8187"
+      - "127.0.0.1:4327:4327"
+    networks: [default, database]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    image: node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+    user: node
+    working_dir: /pilot
+    command: [node, server.js]
+    env_file:
+      - ${PILOT_RUNTIME_DIR:-.runtime}/app.env
+    volumes:
+      - ./node_modules:/pilot/node_modules:ro
+      - ./package.json:/pilot/package.json:ro
+      - ./server.js:/pilot/server.js:ro
+      - ./i18n.js:/pilot/i18n.js:ro
+      - ./auth.js:/pilot/auth.js:ro
+      - ./store.js:/pilot/store.js:ro
+      - ./ui.js:/pilot/ui.js:ro
+      - ./planning.js:/pilot/planning.js:ro
+      - ./workroom.js:/pilot/workroom.js:ro
+      - ./workroom.css:/pilot/workroom.css:ro
+    network_mode: service:idp
+    depends_on:
+      idp:
+        condition: service_started
+networks:
+  database:
+    internal: true
+volumes:
+  db-data:

@@ -1,0 +1,61 @@
+name: ${COMPANY_PROJECT:?Run company bootstrap first}
+services:
+  db:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    env_file: ["${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/db.env"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ../../pilot/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
+      - ../../pilot/schema.sql:/pilot-schema.sql:ro
+      - ../../pilot/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
+      - ../../pilot/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
+    networks: [app-db, idp-db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+  idp:
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43
+    command: [start, --import-realm]
+    env_file: ["${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/idp.env"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: pilot_keycloak
+      KC_HTTP_ENABLED: "true"
+      KC_HOSTNAME_STRICT: "true"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      KC_PROXY_HEADERS: xforwarded
+    volumes:
+      - "${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/${COMPANY_REALM:?Set company realm}-realm.json:/opt/keycloak/data/import/${COMPANY_REALM:?Set company realm}-realm.json:ro"
+      - ../../pilot/themes/workroom:/opt/keycloak/themes/workroom:ro
+    ports:
+      - "127.0.0.1:${COMPANY_IDP_PORT:?Set Keycloak upstream port}:8080"
+    networks: [idp, idp-db]
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    build:
+      context: ../../pilot
+    env_file: ["${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/app.env"]
+    environment:
+      WORKROOM_MODE: company
+    ports:
+      - "127.0.0.1:${COMPANY_APP_PORT:?Set Workroom upstream port}:4327"
+    networks: [app, app-db]
+    depends_on:
+      db:
+        condition: service_healthy
+      idp:
+        condition: service_started
+networks:
+  app-db:
+    internal: true
+  idp-db:
+    internal: true
+  app:
+  idp:
+volumes:
+  db-data:

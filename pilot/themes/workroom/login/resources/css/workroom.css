@@ -1,0 +1,120 @@
+.login-pf {
+    font-size: 100%;
+}
+
+.login-pf body {
+    min-height: 100vh;
+    height: auto;
+    background: linear-gradient(150deg, #faf7ee, #e8f2eb);
+    color: #172d30;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.login-pf-page {
+    padding-top: 0;
+    padding-bottom: 2rem;
+}
+
+.login-pf-page #kc-header {
+    margin: 0;
+    padding: 0;
+    background: #142e30;
+    color: #e5f5ed;
+}
+
+.login-pf-page #kc-header-wrapper {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    width: min(74rem, 100% - 2rem);
+    min-height: 4rem;
+    margin-inline: auto;
+    padding: .75rem 0;
+    color: inherit;
+    font: inherit;
+    font-weight: 750;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+#kc-header-wrapper::before {
+    content: "W";
+    content: "W" / "";
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .45rem;
+    background: #b7e7cf;
+    color: #173a32;
+}
+
+.login-pf-page .card-pf {
+    width: min(32rem, 100% - 2rem);
+    max-width: none;
+    margin: clamp(1.5rem, 6vw, 4rem) auto 0;
+    padding: clamp(1rem, 5vw, 2.25rem);
+    border: 1px solid #c9d8d0;
+    border-radius: .75rem;
+    background: #fff;
+    box-shadow: 0 .5rem 1.5rem #172d3014;
+    overflow-wrap: anywhere;
+}
+
+.login-pf h1#kc-page-title {
+    margin: 0;
+    color: #172d30;
+    font: 750 clamp(1.5rem, 5vw, 2rem)/1.2 system-ui, sans-serif;
+    letter-spacing: -.025em;
+}
+
+.login-pf .pf-c-form-control {
+    color: #172d30;
+    border-color: #718783;
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
+
+.login-pf .pf-c-button.pf-m-control {
+    min-width: 2.75rem;
+    border-color: #718783;
+    color: #172d30;
+}
+
+.login-pf .pf-c-button.pf-m-primary:not(:disabled) {
+    min-height: 2.75rem;
+    border-radius: .45rem;
+    background: #126357;
+    color: #fff;
+    font-weight: 700;
+}
+
+.login-pf .pf-c-button.pf-m-primary:not(:disabled):hover {
+    background: #0d4e44;
+}
+
+.login-pf a,
+.login-pf a:hover {
+    color: #126357;
+    text-decoration: underline;
+    text-underline-offset: .18em;
+}
+
+.login-pf .pf-c-form-control[aria-invalid="true"] {
+    border-color: #a12828;
+}
+
+.login-pf .pf-m-error.kc-feedback-text,
+.login-pf .pf-m-danger .pf-c-alert__title {
+    color: #a12828;
+}
+
+.login-pf .kc-feedback-text,
+.login-pf .pf-c-alert__title {
+    font-size: .9375rem;
+}
+
+.login-pf .card-pf :focus-visible {
+    outline: 3px solid #98551d;
+    outline-offset: 2px;
+}

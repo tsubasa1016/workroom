@@ -1,0 +1,4 @@
+services:
+  idp:
+    env_file:
+      - "${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/admin.env"
