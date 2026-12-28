@@ -1,5 +1,7 @@
 # P2-AUTH-001 local authentication pilot
 
+[简体中文](README.zh-CN.md)
+
 This Tier 3 vertical slice is for single-operator use on a trusted local development machine. It requires the preinstalled Node dependencies and the three pinned, locally available images in `compose.yaml`. Run all commands from `pilot/`.
 
 ## Start a fresh local stack

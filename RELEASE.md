@@ -1,5 +1,7 @@
 # Workroom release kits
 
+[简体中文](RELEASE.zh-CN.md)
+
 WR-PKG-001 produces source/build kits from one reviewed integration commit containing the Workroom app, company deployment under `deploy/company`, and fictional demo deployment under `deploy/demo`. Run the packer from a trusted checkout using Git, Node.js 24 or later, GNU tar and gzip.
 
 ```sh
@@ -23,4 +25,4 @@ Run the archive checks from the repository. Set the integration commit to exerci
 WR_RELEASE_TEST_COMMIT=<full-commit-id> node --test --test-isolation=none tools/release/assemble.test.mjs
 ```
 
-The demo guide contains the separate runtime acceptance plan. Release approval should cite the tested commit and its `SHA256SUMS`.
+The [demo guide](deploy/demo/README.md) contains the separate runtime acceptance plan. Release approval should cite the tested commit and its `SHA256SUMS`.
