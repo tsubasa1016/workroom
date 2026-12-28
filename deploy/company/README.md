@@ -1,5 +1,7 @@
 # Workroom company deployment
 
+[简体中文](./README.zh-CN.md)
+
 **Staging only.** Corporate TLS, full browser flows and recovery still need site evidence. Production approval is pending.
 Keep this runbook alongside the pinned source. Record the release tag and full commit SHA with the deployment.
 

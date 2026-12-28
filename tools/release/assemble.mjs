@@ -16,12 +16,14 @@ const application = [
 ];
 
 export const cleanPaths = Object.freeze([...application,
-  'deploy/company/README.md', 'deploy/company/bootstrap.mjs', 'deploy/company/smoke.mjs',
+  'deploy/company/README.md', 'deploy/company/README.zh-CN.md',
+  'deploy/company/bootstrap.mjs', 'deploy/company/smoke.mjs',
   'deploy/company/compose.yaml', 'deploy/company/compose.bootstrap.yaml',
   'deploy/company/compose.ca.yaml',
 ]);
 export const demoPaths = Object.freeze([...application,
-  'deploy/demo/README.md', 'deploy/demo/compose.yaml', 'deploy/demo/initialize.mjs',
+  'deploy/demo/README.md', 'deploy/demo/README.zh-CN.md',
+  'deploy/demo/compose.yaml', 'deploy/demo/initialize.mjs',
   'deploy/demo/paper-trail.sql',
 ]);
 

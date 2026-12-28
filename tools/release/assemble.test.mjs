@@ -45,6 +45,15 @@ test('archives immutable Git files in a stable tar.gz with commit provenance', a
   await assert.rejects(() => archive(repo, commit, ['pilot/test'], 'sample'), /Missing or invalid/);
 });
 
+test('each kit includes only its own English and Simplified Chinese guides', () => {
+  for (const [paths, edition] of [[cleanPaths, 'company'], [demoPaths, 'demo']]) {
+    assert.deepEqual(paths.filter(path => path.split('/').at(-1).startsWith('README')).sort(), [
+      `deploy/${edition}/README.md`,
+      `deploy/${edition}/README.zh-CN.md`,
+    ]);
+  }
+});
+
 test('allowlists isolate demo assets and omit local build and runtime material', () => {
   assert.ok(cleanPaths.some(path => path === 'deploy/company/bootstrap.mjs'));
   assert.ok(demoPaths.some(path => path === 'deploy/demo/initialize.mjs'));

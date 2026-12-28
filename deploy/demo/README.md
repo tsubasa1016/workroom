@@ -1,5 +1,7 @@
 # 纸间文具订阅计划 demo
 
+[简体中文](README.zh-CN.md)
+
 Use a disposable local Docker Engine 28.0.0 or later through `/var/run/docker.sock`, Docker Compose v2 installed as a system plugin, and Node.js 24 or later. The initializer checks the server version before generating credentials, writing runtime files or starting Compose. Versions use SemVer precedence, so `28.0.0-rc.1` is below the minimum. The app and sign-in use the stock pilot loopback ports, 4327 and 8187. The initializer requires both ports to be free. If the actual pilot is running, use a separate disposable host or VM. The first build may need to fetch the pinned images and install the app's locked dependencies inside its build image.
 
 From the extracted demo kit, choose a new runtime directory outside the kit under an existing private parent:
