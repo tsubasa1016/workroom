@@ -5,10 +5,10 @@ services:
     env_file: ["${DEMO_RUNTIME:?Run the demo initializer}/db.env"]
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ../../pilot/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
-      - ../../pilot/schema.sql:/pilot-schema.sql:ro
-      - ../../pilot/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
-      - ../../pilot/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
+      - ../../app/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
+      - ../../app/schema.sql:/pilot-schema.sql:ro
+      - ../../app/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
+      - ../../app/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
       - ./paper-trail.sql:/docker-entrypoint-initdb.d/30-paper-trail.sql:ro
     networks: [database]
     healthcheck:
@@ -32,7 +32,7 @@ services:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: pilot_keycloak
     volumes:
-      - ../../pilot/themes/workroom:/opt/keycloak/themes/workroom:ro
+      - ../../app/themes/workroom:/opt/keycloak/themes/workroom:ro
     ports:
       - "127.0.0.1:8187:8187"
       - "127.0.0.1:4327:4327"
@@ -42,7 +42,7 @@ services:
         condition: service_healthy
   app:
     build:
-      context: ../../pilot
+      context: ../../app
     env_file: ["${DEMO_RUNTIME:?Run the demo initializer}/app.env"]
     environment:
       WORKROOM_MODE: pilot

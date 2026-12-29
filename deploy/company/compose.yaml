@@ -5,10 +5,10 @@ services:
     env_file: ["${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/db.env"]
     volumes:
       - db-data:/var/lib/postgresql/data
-      - ../../pilot/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
-      - ../../pilot/schema.sql:/pilot-schema.sql:ro
-      - ../../pilot/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
-      - ../../pilot/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
+      - ../../app/init-db.sh:/docker-entrypoint-initdb.d/10-pilot.sh:ro
+      - ../../app/schema.sql:/pilot-schema.sql:ro
+      - ../../app/ops/init-workroom.sh:/docker-entrypoint-initdb.d/20-workroom.sh:ro
+      - ../../app/workroom-upgrade.sql:/pilot-workroom-upgrade.sql:ro
     networks: [app-db, idp-db]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
@@ -29,7 +29,7 @@ services:
       KC_PROXY_HEADERS: xforwarded
     volumes:
       - "${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/${COMPANY_REALM:?Set company realm}-realm.json:/opt/keycloak/data/import/${COMPANY_REALM:?Set company realm}-realm.json:ro"
-      - ../../pilot/themes/workroom:/opt/keycloak/themes/workroom:ro
+      - ../../app/themes/workroom:/opt/keycloak/themes/workroom:ro
     ports:
       - "127.0.0.1:${COMPANY_IDP_PORT:?Set Keycloak upstream port}:8080"
     networks: [idp, idp-db]
@@ -38,7 +38,7 @@ services:
         condition: service_healthy
   app:
     build:
-      context: ../../pilot
+      context: ../../app
     env_file: ["${COMPANY_RUNTIME_DIR:?Run company bootstrap first}/app.env"]
     environment:
       WORKROOM_MODE: company

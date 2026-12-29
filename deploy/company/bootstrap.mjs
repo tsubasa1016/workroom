@@ -1,7 +1,7 @@
 import { randomBytes, X509Certificate } from 'node:crypto';
 import { chmod, lstat, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
-import { companySettings } from '../../pilot/auth.js';
+import { companySettings } from '../../app/auth.js';
 
 function upstreamPort(value) {
   if (!/^[1-9][0-9]{3,4}$/.test(value ?? '') || Number(value) < 1024 || Number(value) > 65535) {
@@ -39,7 +39,7 @@ async function bootstrap() {
     }
   }
 
-  const template = JSON.parse(await readFile(new URL('../../pilot/pilot-realm.json', import.meta.url), 'utf8'));
+  const template = JSON.parse(await readFile(new URL('../../app/pilot-realm.json', import.meta.url), 'utf8'));
   if ('users' in template || template.clients?.length !== 1 ||
       template.clients[0].clientId !== 'pilot-app' || !template.clients[0].publicClient ||
       template.clients[0].serviceAccountsEnabled || template.registrationAllowed !== false) {

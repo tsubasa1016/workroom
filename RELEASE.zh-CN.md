@@ -17,9 +17,9 @@ sha256sum -c SHA256SUMS
 | `workroom-<commit>-clean.tar.gz` | 企业部署请参阅 [`deploy/company/README.md`](deploy/company/README.md) 的[简体中文版](deploy/company/README.zh-CN.md) |
 | `workroom-<commit>-demo.tar.gz` | 如需在 localhost 上运行一次性演示环境，请参阅 [`deploy/demo/README.md`](deploy/demo/README.md) 的[简体中文版](deploy/demo/README.zh-CN.md) |
 
-企业部署初始化时需要使用不含账号的试点 realm 模板，因此 clean 包中包含该模板。演示启动器在运行时生成安装所需的全部凭据。白名单排除了测试文件、仓库元数据、依赖项、运行时目录、数据库副本、备份和凭据文件。
+企业部署初始化时需要使用不含账号的 realm 模板，因此 clean 包中包含该模板。演示启动器在运行时生成安装所需的全部凭据。白名单排除了测试文件、仓库元数据、依赖项、运行时目录、数据库副本、备份和凭据文件。
 
-请在仓库中运行归档检查。指定集成提交后，测试会构建两个完整的压缩包，并验证其哈希值、完整文件清单和来源提交。
+请在仓库中运行归档检查。未设置 `WR_RELEASE_TEST_COMMIT` 时会跳过完整打包测试。指定包含 `app/` 的已审核集成提交后，测试会构建两个完整的压缩包，并验证其哈希值、完整文件清单和来源提交。
 
 ```sh
 WR_RELEASE_TEST_COMMIT=<full-commit-id> node --test --test-isolation=none tools/release/assemble.test.mjs

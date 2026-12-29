@@ -17,9 +17,9 @@ Supply the full commit ID approved for release. Both archives use explicit file 
 | `workroom-<commit>-clean.tar.gz` | [`deploy/company/README.md`](deploy/company/README.md) for company deployment |
 | `workroom-<commit>-demo.tar.gz` | [`deploy/demo/README.md`](deploy/demo/README.md) for the opt-in, disposable localhost demo |
 
-The clean kit carries the account-free pilot realm template because company bootstrap uses it. The demo launcher generates all installation credentials at runtime. The allowlists exclude tests, repository metadata, dependencies, runtime directories, database copies, backups and credential files.
+The clean kit carries the account-free realm template because company bootstrap uses it. The demo launcher generates all installation credentials at runtime. The allowlists exclude tests, repository metadata, dependencies, runtime directories, database copies, backups and credential files.
 
-Run the archive checks from the repository. Set the integration commit to exercise both complete archives and verify their hashes, exact contents and provenance.
+Run the archive checks from the repository. The full-kit test skips unless `WR_RELEASE_TEST_COMMIT` is set. Use a reviewed commit containing `app/` to exercise both complete archives and verify their hashes, exact contents and provenance.
 
 ```sh
 WR_RELEASE_TEST_COMMIT=<full-commit-id> node --test --test-isolation=none tools/release/assemble.test.mjs

@@ -5,14 +5,14 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const application = [
-  'pilot/.dockerignore', 'pilot/Dockerfile', 'pilot/package.json', 'pilot/package-lock.json',
-  'pilot/i18n.js', 'pilot/server.js', 'pilot/auth.js', 'pilot/store.js', 'pilot/ui.js', 'pilot/planning.js',
-  'pilot/workroom.js', 'pilot/workroom.css', 'pilot/init-db.sh', 'pilot/schema.sql',
-  'pilot/ops/init-workroom.sh', 'pilot/workroom-upgrade.sql', 'pilot/pilot-realm.json',
-  'pilot/themes/workroom/login/theme.properties',
-  'pilot/themes/workroom/login/messages/messages_en.properties',
-  'pilot/themes/workroom/login/messages/messages_zh_CN.properties',
-  'pilot/themes/workroom/login/resources/css/workroom.css',
+  'app/.dockerignore', 'app/Dockerfile', 'app/package.json', 'app/package-lock.json',
+  'app/i18n.js', 'app/server.js', 'app/auth.js', 'app/store.js', 'app/ui.js', 'app/planning.js',
+  'app/workroom.js', 'app/workroom.css', 'app/init-db.sh', 'app/schema.sql',
+  'app/ops/init-workroom.sh', 'app/workroom-upgrade.sql', 'app/pilot-realm.json',
+  'app/themes/workroom/login/theme.properties',
+  'app/themes/workroom/login/messages/messages_en.properties',
+  'app/themes/workroom/login/messages/messages_zh_CN.properties',
+  'app/themes/workroom/login/resources/css/workroom.css',
 ];
 
 export const cleanPaths = Object.freeze([...application,

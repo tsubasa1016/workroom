@@ -80,7 +80,7 @@ async function assertFresh(project) {
 async function assertPortAvailable(port) {
   await new Promise((accept, reject) => {
     const server = createServer();
-    server.once('error', () => reject(new Error(`127.0.0.1:${port} is unavailable. Leave any existing pilot running.`)));
+    server.once('error', () => reject(new Error(`127.0.0.1:${port} is unavailable. Leave existing services running.`)));
     server.listen({ host: '127.0.0.1', port, exclusive: true }, () => server.close(accept));
   });
 }
@@ -93,7 +93,7 @@ async function initialize(destination) {
   const engineVersion = await docker(['version', '--format', '{{.Server.Version}}'], 'Check Docker Engine server version');
   assertDockerEngineVersion(engineVersion);
 
-  const baseRealm = JSON.parse(readFileSync(join(here, '../../pilot/pilot-realm.json'), 'utf8'));
+  const baseRealm = JSON.parse(readFileSync(join(here, '../../app/pilot-realm.json'), 'utf8'));
   const install = makeInstallation(baseRealm);
   const { project } = install;
   await assertFresh(project);

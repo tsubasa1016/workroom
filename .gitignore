@@ -31,3 +31,10 @@ __pycache__/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Private development guidance
+/AGENTS.md
+/CLAUDE.md
+/docs/governance/AI_USAGE_POLICY.md
+/.local-governance/
+/pilot/.runtime*

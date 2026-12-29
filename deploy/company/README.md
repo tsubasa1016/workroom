@@ -10,8 +10,8 @@ Keep this runbook alongside the pinned source. Record the release tag and full c
 - Use supported Linux, Docker Engine 28+ for loopback publishing, Compose v2, Node.js 24+, Bash, GNU tar, gzip, awk, sha256sum, mountpoint and findmnt. The checkout option also needs Git.
 - Arrange a same-VM host reverse proxy, two internal DNS records, TLS chains, firewall changes, a management VPN, protected storage and two test users. Public inbound access is unnecessary.
 - Limit Docker and local shell access to trusted operators. Plan capacity from staging measurements and allow room for builds, database growth and recovery.
-- This is a source kit. Stage the exact PostgreSQL 17 and Keycloak 26.8.2 image digests in `compose.yaml` and Node 24 base digest in `../../pilot/Dockerfile`, or allow approved pulls.
-- The build runs `npm ci` against `../../pilot/package-lock.json`. For disconnected sites, pre-stage digest-preserving image mirrors and all locked npm artifacts reachable by the builder. Rehearse offline first. No prebuilt air-gapped image is supplied.
+- This is a source kit. Stage the exact PostgreSQL 17 and Keycloak 26.8.2 image digests in `compose.yaml` and Node 24 base digest in `../../app/Dockerfile`, or allow approved pulls.
+- The build runs `npm ci` against `../../app/package-lock.json`. For disconnected sites, pre-stage digest-preserving image mirrors and all locked npm artifacts reachable by the builder. Rehearse offline first. No prebuilt air-gapped image is supplied.
 
 Use a fresh Bash session without exported `COMPANY_*`, `COMPOSE_*` or application overrides. Disable tracing. Stop on errors.
 Start in a new private download directory outside any checkout. Keep the same shell through startup.
@@ -57,7 +57,7 @@ ROOT="$PWD/unpack/$prefix"
 ```
 
 Extract as an unprivileged operator. The checks expect only files and directories under the exact clean prefix.
-Keep the verified tree intact, including `pilot/`, which supplies the company build, database scripts, theme and realm template.
+Keep the verified tree intact, including `app/`, which supplies the company build, database scripts, theme and realm template.
 
 **Checkout alternative.** Skip the kit block. Use a fresh trusted checkout already pinned to the approved full commit.
 Create the checkout with umask 022 inside a private parent so container users can read mounted SQL and theme files. Return to umask 077. From its root, reject local changes and extra files, including ignored build inputs.
@@ -195,7 +195,7 @@ Expect `HTTPS discovery, login initiation, and authorization form passed.` This 
 - In separate browser profiles sign in as A and B. Confirm return via the exact callback, Secure HttpOnly host-only `__Host-workroom_session`, and local logout denying access on refresh. Keycloak SSO may remain active.
 - Have A create two projects. B must see neither, including by direct URL. Grant Viewer on one and verify read-only access. Change to Editor and verify a saved edit. The other project stays private.
 - Choose **Remove access** and retry the saved URL and edit in B’s active session. Both must fail. Restore Viewer and verify read-only access returns only there.
-- Record commit, trusted checksum, versions, date, sanitized outcomes and recovery evidence. **No-go** on any failure or missing evidence. Keep staging isolated pending independent Tier 3 review and Product Owner production approval.
+- Record commit, trusted checksum, versions, date, sanitized outcomes and recovery evidence. **No-go** on any failure or missing evidence. Keep staging isolated pending independent security and deployment review and Product Owner production approval.
 
 ## 8. Operate and troubleshoot
 
@@ -259,7 +259,7 @@ If preflight fails, leave writers running and correct the inputs or mount. Keep 
 
 1. On an isolated recovery VM with separate storage and private DNS, restore matching source and protected runtime at the original paths. Keep app and IdP stopped. Never connect recovery to live data.
 2. Use a fresh compatible PostgreSQL 17 cluster without application initialization. Have the DBA reconcile existing postgres credentials and reviewed role SQL, including `pilot_app` and `pilot_keycloak`. Restore both archives with `pg_restore --create` via the maintenance database, preserving owners and grants. Verify runtime passwords match.
-   **Isolated recovery only.** Role and application dumps omit maintenance database ACLs. Before starting writers, have the DBA run this part of `pilot/init-db.sh` as postgres on the recovery cluster only. Do not rerun initialization.
+   **Isolated recovery only.** Role and application dumps omit maintenance database ACLs. Before starting writers, have the DBA run this part of `app/init-db.sh` as postgres on the recovery cluster only. Do not rerun initialization.
 
    ```sql
    REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
