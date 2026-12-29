@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
-import { companySettings } from '../../pilot/auth.js';
+import { companySettings } from '../../app/auth.js';
 
 const [origin, issuer, upstreamPort] = process.argv.slice(2);
 const { idpOrigin } = companySettings(origin, issuer);

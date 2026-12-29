@@ -5,9 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test --test-isolation=none test/*.test.js",
-    "bootstrap": "node bootstrap.js",
-    "acceptance": "node test/acceptance.js"
+    "test": "node --test --test-isolation=none test/*.test.js"
   },
   "dependencies": {
     "openid-client": "6.9.1",

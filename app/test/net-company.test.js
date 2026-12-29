@@ -35,7 +35,7 @@ test('company settings accept only canonical HTTPS URLs with distinct DNS hosts'
 
 test('mode is opt-in and invalid company config fails during startup', async () => {
   await validateRealm();
-  const entry = ['--input-type=module', '-e', 'await import("./pilot/auth.js")'];
+  const entry = ['--input-type=module', '-e', 'await import("./app/auth.js")'];
   assert.equal(node(entry).status, 0);
   assert.equal(node(entry, { WORKROOM_MODE: 'company' }).status, 1);
   assert.equal(node(entry, { WORKROOM_MODE: 'mistyped' }).status, 1);
@@ -44,8 +44,8 @@ test('mode is opt-in and invalid company config fails during startup', async () 
 test('company uses secure cookies and an exact redirect-free HTTPS fetch allowlist', () => {
   const result = node(['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
-    import { appOrigin, issuer, callback, browserCookie, identityClaims, restrictedFetch, validOrigin } from './pilot/auth.js';
-    import { languageCookie } from "./pilot/i18n.js";
+    import { appOrigin, issuer, callback, browserCookie, identityClaims, restrictedFetch, validOrigin } from './app/auth.js';
+    import { languageCookie } from "./app/i18n.js";
     assert.equal(languageCookie("zh-CN"), "__Host-workroom_language=zh-CN; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000; Secure");
     assert.equal(callback, appOrigin + '/callback');
     assert.equal(validOrigin(appOrigin), true);
@@ -112,15 +112,15 @@ test('bootstrap creates a private runtime and a user-free realm with exact callb
 });
 
 test('company build and Compose templates keep runtimes out of images and DB off host ports', async () => {
-  const dockerfile = await read('pilot/Dockerfile');
-  const dockerignore = await read('pilot/.dockerignore');
+  const dockerfile = await read('app/Dockerfile');
+  const dockerignore = await read('app/.dockerignore');
   const compose = await read('deploy/company/compose.yaml');
   assert.match(dockerfile, /^FROM [^\s]+@sha256:[a-f0-9]{64}$/m);
   assert.match(dockerfile, /RUN npm ci --omit=dev --ignore-scripts/);
   assert.match(dockerfile, /^USER node$/m);
   const copies = [...dockerfile.matchAll(/^COPY (.+) \.\/$/gm)].flatMap(match => match[1].split(' '));
   assert.deepEqual(dockerignore.trim().split('\n'), ['**', ...copies.map(file => '!' + file)]);
-  for (const file of copies) await stat(new URL('pilot/' + file, repo));
+  for (const file of copies) await stat(new URL('app/' + file, repo));
 
   const imageLines = compose.match(/^    image: .+$/gm);
   assert.equal(imageLines.length, 2);
@@ -135,4 +135,17 @@ test('company build and Compose templates keep runtimes out of images and DB off
   assert.doesNotMatch(compose, /admin\.env/);
   assert.match(await read('deploy/company/compose.bootstrap.yaml'), /admin\.env/);
   assert.match(await read('deploy/company/compose.ca.yaml'), /NODE_EXTRA_CA_CERTS/);
+});
+
+test('throwaway acceptance mounts only existing app inputs and keeps the database private', async () => {
+  const fixture = await read('app/test/compose.acceptance.yaml');
+  assert.equal((fixture.match(/\$\{ACCEPTANCE_DIR:\?[^}]+\}/g) ?? []).length, 3);
+  assert.doesNotMatch(fixture, /\.runtime|external:|container_name:/);
+  assert.doesNotMatch(fixture.split('  idp:\n')[0], /ports:/);
+  assert.match(fixture, /database:\n    internal: true/);
+  assert.deepEqual(fixture.match(/127\.0\.0\.1:\d+:\d+/g), ['127.0.0.1:8187:8187', '127.0.0.1:4327:4327']);
+  const sources = [...fixture.matchAll(/^      - \.\.\/([^:]+):.+:ro$/gm)].map(match => match[1]);
+  for (const name of ['init-db.sh', 'schema.sql', 'ops/init-workroom.sh', 'workroom-upgrade.sql',
+    'pilot-realm.json', 'themes/workroom', 'server.js']) assert.ok(sources.includes(name), name);
+  for (const name of sources) await stat(new URL('../' + name, import.meta.url));
 });

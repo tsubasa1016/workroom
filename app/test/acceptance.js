@@ -1,9 +1,12 @@
+// Test only, from app/ on a disposable Linux host with free loopback ports 4327 and 8187.
+// Pre-stage pinned images, system Compose and locked dependencies. No pulls or builds.
+// node test/acceptance.js --throwaway --restart
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { appOrigin, callback, issuer } from '../auth.js';
+import { appOrigin, callback, issuer, companyMode, validateRealm } from '../auth.js';
 
 const idp = new URL(issuer).origin;
 const timeout = 10000;
@@ -25,7 +28,7 @@ async function request(url, options = {}) {
   return fetch(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(timeout) });
 }
 
-// The pilot browser flow has host-only cookies. Store them in memory separately per browser.
+// The test browser flow has host-only cookies. Store them in memory separately per browser.
 function browser() {
   const hosts = new Map();
   return async (path, { fields, origin, expected = 200, referrerPolicy, noStore } = {}) => {
@@ -212,16 +215,34 @@ async function requireHidden(jar, identity, { project, issue, filter }, search) 
   await post(jar, project + '/members/' + identity.id + '/remove', identity, {}, 404);
 }
 
-function restartStack() {
-  const options = {
-    cwd: fileURLToPath(new URL('../', import.meta.url)),
-    env: { ...process.env, PILOT_RUNTIME_DIR: '.runtime-acceptance' },
+let runtime;
+function compose(...args) {
+  execFileSync('docker', ['--host', 'unix:///var/run/docker.sock', 'compose', '--env-file', '/dev/null',
+    '-f', 'compose.acceptance.yaml', '-p', 'workroom-acceptance-' + suffix, ...args], {
+    cwd: fileURLToPath(new URL('./', import.meta.url)),
+    env: { PATH: process.env.PATH, HOME: runtime, ACCEPTANCE_DIR: runtime },
     stdio: 'ignore',
     timeout: 120000,
-  };
-  const compose = ['compose', '-f', 'compose.yaml', '-p', 'p2-auth-acceptance'];
-  execFileSync('docker', [...compose, 'stop'], options);
-  execFileSync('docker', [...compose, 'up', '-d', '--pull', 'never', '--no-build'], options);
+  });
+}
+
+function startStack() {
+  compose('up', '-d', '--pull', 'never', '--no-build');
+}
+
+async function prepareStack() {
+  check(!companyMode);
+  await validateRealm();
+  runtime = await mkdtemp('/tmp/workroom-acceptance-');
+  const secret = () => randomBytes(32).toString('hex');
+  const app = secret();
+  const keycloak = secret();
+  adminPassword = secret();
+  const save = (name, data) => writeFile(runtime + '/' + name, data, { flag: 'wx', mode: 0o600 });
+  await save('db.env', `POSTGRES_PASSWORD=${secret()}\nPILOT_APP_PASSWORD=${app}\nPILOT_KEYCLOAK_PASSWORD=${keycloak}\n`);
+  await save('idp.env', `KC_BOOTSTRAP_ADMIN_USERNAME=pilot-bootstrap\nKC_BOOTSTRAP_ADMIN_PASSWORD=${adminPassword}\nKC_DB_PASSWORD=${keycloak}\n`);
+  await save('app.env', `PGPASSWORD=${app}\n`);
+  startStack();
 }
 
 async function waitForStack() {
@@ -248,8 +269,7 @@ const restart = option === '--restart';
 
 try {
   check(mode === '--throwaway' && (option === undefined || restart) && extra.length === 0);
-  const env = await readFile(new URL('../.runtime-acceptance/idp.env', import.meta.url), 'utf8');
-  adminPassword = field(env, /^KC_BOOTSTRAP_ADMIN_PASSWORD=([a-f0-9]{64})$/m);
+  await prepareStack();
 
   stage = 'initial discovery and app readiness';
   await waitForStack();
@@ -606,7 +626,8 @@ try {
 
   if (restart) {
     stage = 'throwaway stack stop and start';
-    restartStack();
+    compose('stop');
+    startStack();
     stage = 'post-restart discovery and app readiness';
     await waitForStack();
 
@@ -680,6 +701,16 @@ try {
     } catch {
       console.error('Synthetic user cleanup failed. Discard the throwaway stack.');
       process.exitCode = 1;
+    }
+  }
+  if (runtime) {
+    try {
+      compose('down', '--volumes');
+    } catch {
+      console.error('Check throwaway project workroom-acceptance-' + suffix + ' for leftover resources.');
+      process.exitCode = 1;
+    } finally {
+      await rm(runtime, { recursive: true, force: true });
     }
   }
 }

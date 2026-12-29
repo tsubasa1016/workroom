@@ -35,14 +35,14 @@ test('demo rejects malformed Docker Engine versions', () => {
 test('archives immutable Git files in a stable tar.gz with commit provenance', async () => {
   await verifyCommit(repo, commit);
   await assert.rejects(() => verifyCommit(repo, 'HEAD'), /full Git commit ID/);
-  const names = ['pilot/package.json', 'pilot/auth.js'];
+  const names = ['README.md', 'RELEASE.md'];
   const first = await archive(repo, commit, names, 'sample');
   assert.deepEqual(first, await archive(repo, commit, names, 'sample'));
   assert.deepEqual(await list(first, 'sample'), names.toSorted());
   const tar = await run('gzip', ['-dc'], { input: first });
   assert.equal(await tarCommit(tar), commit);
-  await assert.rejects(() => archive(repo, commit, ['pilot/not-a-release-file'], 'sample'), /Missing or invalid/);
-  await assert.rejects(() => archive(repo, commit, ['pilot/test'], 'sample'), /Missing or invalid/);
+  await assert.rejects(() => archive(repo, commit, ['app/not-a-release-file'], 'sample'), /Missing or invalid/);
+  await assert.rejects(() => archive(repo, commit, ['deploy/company'], 'sample'), /Missing or invalid/);
 });
 
 test('each kit includes only its own English and Simplified Chinese guides', () => {
@@ -61,8 +61,8 @@ test('allowlists isolate demo assets and omit local build and runtime material',
   assert.ok(cleanPaths.every(path => !path.startsWith('deploy/demo/')));
   assert.ok(demoPaths.every(path => !path.startsWith('deploy/company/')));
   for (const paths of [cleanPaths, demoPaths]) {
-    assert.ok(paths.includes('pilot/i18n.js'));
-    assert.ok(paths.includes('pilot/themes/workroom/login/messages/messages_zh_CN.properties'));
+    assert.ok(paths.includes('app/i18n.js'));
+    assert.ok(paths.includes('app/themes/workroom/login/messages/messages_zh_CN.properties'));
     assert.equal(paths.length, new Set(paths).size);
     assert.ok(paths.every(path => !/(?:^|\/)(?:test|node_modules|\.runtime|backup)(?:s)?(?:\/|$)|\.(?:env|sqlitedb|sqlite3?|db|pem|key|bak)$/i.test(path)));
   }
@@ -114,7 +114,7 @@ test('demo seed preserves profile identities and maps Chinese copy to the origin
 });
 
 test('fresh installs have distinct project identifiers and credentials with stable fictional identities', () => {
-  const realm = JSON.parse(readFileSync(join(repo, 'pilot/pilot-realm.json'), 'utf8'));
+  const realm = JSON.parse(readFileSync(join(repo, 'app/pilot-realm.json'), 'utf8'));
   const seed = readFileSync(join(repo, 'deploy/demo/paper-trail.sql'), 'utf8');
   const first = makeInstallation(realm);
   const second = makeInstallation(realm);
@@ -139,7 +139,7 @@ test('fresh installs have distinct project identifiers and credentials with stab
 
 const releaseCommit = process.env.WR_RELEASE_TEST_COMMIT;
 test('complete kits match the allowlists, share provenance and verify with SHA256SUMS',
-  { skip: !releaseCommit && 'Requires a committed integration tree with the company and demo assets' }, async () => {
+  { skip: !releaseCommit && 'Set WR_RELEASE_TEST_COMMIT to a full commit ID containing app/ and both deployments' }, async () => {
     const scratch = mkdtempSync(join(tmpdir(), 'wr-release-test-'));
     try {
       const pack = directory => assemble(repo, releaseCommit, directory);
@@ -155,7 +155,7 @@ test('complete kits match the allowlists, share provenance and verify with SHA25
         const tar = await run('gzip', ['-dc'], { input: data });
         if (variant === 'clean') {
           const realm = JSON.parse((await run('tar',
-            ['-xOf', '-', name + '/pilot/pilot-realm.json'], { input: tar })).toString());
+            ['-xOf', '-', name + '/app/pilot-realm.json'], { input: tar })).toString());
           assert.equal('users' in realm, false);
         }
         assert.equal(await tarCommit(tar), releaseCommit);
@@ -165,3 +165,32 @@ test('complete kits match the allowlists, share provenance and verify with SHA25
       rmSync(scratch, { recursive: true, force: true });
     }
   });
+
+test('both kits supply the shipping build, read-only mounts and realm from app/', () => {
+  const read = path => readFileSync(join(repo, path), 'utf8');
+  const copies = [...read('app/Dockerfile').matchAll(/^COPY (.+) \.\/$/gm)]
+    .flatMap(match => match[1].split(' '));
+  const scripts = JSON.parse(read('app/package.json')).scripts;
+  assert.deepEqual(Object.keys(scripts).sort(), ['start', 'test']);
+  for (const [edition, paths] of [['company', cleanPaths], ['demo', demoPaths]]) {
+    for (const path of paths) {
+      assert.ok(path.startsWith('app/') || path.startsWith('deploy/' + edition + '/'), path);
+      assert.doesNotMatch(path, /AGENTS\.md|CLAUDE\.md|AI_USAGE_POLICY|acceptance|^app\/(?:bootstrap|compose)/i);
+      assert.ok(read(path).length, path);
+    }
+    const compose = read('deploy/' + edition + '/compose.yaml');
+    assert.match(compose, /^      context: \.\.\/\.\.\/app$/m);
+    const mounts = ['init-db.sh', 'schema.sql', 'ops/init-workroom.sh', 'workroom-upgrade.sql', 'themes/workroom'];
+    for (const source of mounts) {
+      assert.ok(compose.split('\n').some(line =>
+        line.startsWith('      - ../../app/' + source + ':') && line.endsWith(':ro')), source);
+    }
+    for (const file of [...copies, ...mounts.slice(0, -1), 'Dockerfile', '.dockerignore', 'pilot-realm.json',
+      'themes/workroom/login/theme.properties', 'themes/workroom/login/messages/messages_en.properties',
+      'themes/workroom/login/resources/css/workroom.css']) {
+      assert.ok(paths.includes('app/' + file), file);
+    }
+    const launcher = edition === 'company' ? 'company/bootstrap.mjs' : 'demo/initialize.mjs';
+    assert.ok(read('deploy/' + launcher).includes('../../app/pilot-realm.json'));
+  }
+});
